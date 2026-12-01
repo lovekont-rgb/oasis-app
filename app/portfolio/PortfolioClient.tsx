@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 
@@ -50,7 +51,7 @@ export default function PortfolioClient({
 
   const handleInteract = async (e: React.MouseEvent, id: number, type: 'like' | 'dislike' | 'collect') => {
     e.preventDefault();
-    e.stopPropagation();
+    e.stopPropagation(); // 防止触发外层卡片跳转
     if (!currentUser) {
       alert('请先登录再操作！');
       return;
@@ -77,16 +78,6 @@ export default function PortfolioClient({
       await supabase.from('portfolio_interactions').insert({ portfolio_id: id, user_id: currentUser.id, type });
       if (type === 'like') await supabase.from('portfolio_interactions').delete().eq('portfolio_id', id).eq('user_id', currentUser.id).eq('type', 'dislike');
       if (type === 'dislike') await supabase.from('portfolio_interactions').delete().eq('portfolio_id', id).eq('user_id', currentUser.id).eq('type', 'like');
-    }
-  };
-
-  const goToAuthor = (e: React.MouseEvent, item: any) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const target = item.user_id || item.author_name;
-    if (target) {
-      // 统一进行 URI 编码，防止名字里有特殊字符导致路由崩溃
-      router.push(`/portfolio/author/${encodeURIComponent(target)}`);
     }
   };
 
@@ -145,11 +136,7 @@ export default function PortfolioClient({
               style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '100%', cursor: 'pointer' }}
             >
               <div style={{ position: 'relative', paddingTop: '65%', background: 'var(--bg-void)' }}>
-                <img 
-                  src={item.cover_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'} 
-                  alt={item.title} 
-                  style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' }} 
-                />
+                <img src={item.cover_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'} alt={item.title} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
               </div>
 
               <div style={{ padding: '20px 20px 16px 20px', display: 'flex', flexDirection: 'column', flex: 1 }}>
@@ -162,7 +149,12 @@ export default function PortfolioClient({
                 
                 <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--border-subtle)', paddingTop: 16 }}>
                   
-                  <div onClick={(e) => goToAuthor(e, item)} style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
+                  {/* ✅ 使用原生 Link 包裹，点击绝对生效 */}
+                  <Link 
+                    href={`/portfolio/author/${encodeURIComponent(item.user_id || item.author_name)}`}
+                    onClick={(e) => e.stopPropagation()} // 阻止冒泡到卡片
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}
+                  >
                     <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', overflow: 'hidden', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 'bold', color: '#fff' }}>
                       {item.author_avatar ? (
                         <img src={item.author_avatar} alt={item.author_name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -173,25 +165,16 @@ export default function PortfolioClient({
                     <span style={{ fontSize: 13, color: 'var(--text-secondary)', transition: '0.2s' }} onMouseEnter={e => (e.target as HTMLElement).style.color = 'var(--cyan)'} onMouseLeave={e => (e.target as HTMLElement).style.color = 'var(--text-secondary)'}>
                       {item.author_name}
                     </span>
-                  </div>
+                  </Link>
 
                   <div style={{ display: 'flex', gap: 16, fontSize: 13, color: 'var(--text-dim)' }}>
-                    <button 
-                      onClick={(e) => handleInteract(e, item.id, 'like')} 
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts[item.id]?.liked ? 'var(--cyan)' : 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 4, transition: '0.2s' }}
-                    >
+                    <button onClick={(e) => handleInteract(e, item.id, 'like')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts[item.id]?.liked ? 'var(--cyan)' : 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 4, transition: '0.2s' }}>
                       {interacts[item.id]?.liked ? '❤️' : '🤍'} {item.likes_count || 0}
                     </button>
-                    <button 
-                      onClick={(e) => handleInteract(e, item.id, 'dislike')} 
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts[item.id]?.disliked ? 'var(--warning)' : 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 4, transition: '0.2s' }}
-                    >
+                    <button onClick={(e) => handleInteract(e, item.id, 'dislike')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts[item.id]?.disliked ? 'var(--warning)' : 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 4, transition: '0.2s' }}>
                       👎 {item.dislikes_count || 0}
                     </button>
-                    <button 
-                      onClick={(e) => handleInteract(e, item.id, 'collect')} 
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts[item.id]?.collected ? 'var(--warning)' : 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 4, transition: '0.2s' }}
-                    >
+                    <button onClick={(e) => handleInteract(e, item.id, 'collect')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts[item.id]?.collected ? 'var(--warning)' : 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 4, transition: '0.2s' }}>
                       {interacts[item.id]?.collected ? '⭐' : '☆'}
                     </button>
                   </div>
@@ -213,14 +196,8 @@ export default function PortfolioClient({
           cursor: 'pointer', boxShadow: '0 10px 30px rgba(0, 212, 255, 0.4)',
           transition: 'all 0.3s ease'
         }}
-        onMouseEnter={e => {
-          e.currentTarget.style.transform = 'translateY(-4px)';
-          e.currentTarget.style.boxShadow = '0 15px 40px rgba(0, 212, 255, 0.6)';
-        }}
-        onMouseLeave={e => {
-          e.currentTarget.style.transform = 'translateY(0)';
-          e.currentTarget.style.boxShadow = '0 10px 30px rgba(0, 212, 255, 0.4)';
-        }}
+        onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-4px)'; e.currentTarget.style.boxShadow = '0 15px 40px rgba(0, 212, 255, 0.6)'; }}
+        onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 10px 30px rgba(0, 212, 255, 0.4)'; }}
       >
         <span style={{ fontSize: 18 }}>✨</span> 发布我的作品
       </button>
