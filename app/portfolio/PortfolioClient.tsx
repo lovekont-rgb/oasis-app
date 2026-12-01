@@ -23,7 +23,6 @@ export default function PortfolioClient({
 
   const categories = ['全部', '作品集', '优秀作品', '兼职接单'];
 
-  // 初始化互动状态
   const initialInteracts = useMemo(() => {
     const map: Record<number, { liked: boolean; disliked: boolean; collected: boolean }> = {};
     userInteractions.forEach((i) => {
@@ -37,7 +36,6 @@ export default function PortfolioClient({
 
   const [interacts, setInteracts] = useState(initialInteracts);
 
-  // 筛选和排序
   const filtered = useMemo(() => {
     let list = [...portfolios];
     if (category !== '全部') {
@@ -62,9 +60,7 @@ export default function PortfolioClient({
     const stateKey = type === 'like' ? 'liked' : type === 'dislike' ? 'disliked' : 'collected';
     const isActive = interacts[id]?.[stateKey] || false;
     
-    // 乐观更新
     const newInteracts = { ...interacts, [id]: { ...interacts[id], [stateKey]: !isActive } };
-    // 如果是取消踩/赞，互斥处理
     if (type === 'like' && !isActive) newInteracts[id].disliked = false;
     if (type === 'dislike' && !isActive) newInteracts[id].liked = false;
     setInteracts(newInteracts);
@@ -76,7 +72,6 @@ export default function PortfolioClient({
     });
     setPortfolios(newList);
 
-    // 写入数据库
     if (isActive) {
       await supabase.from('portfolio_interactions').delete().eq('portfolio_id', id).eq('user_id', currentUser.id).eq('type', type);
     } else {
@@ -125,24 +120,38 @@ export default function PortfolioClient({
                   <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.content}</p>
                   
                   <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--border-subtle)', paddingTop: 16 }}>
-                    {/* 👇 头像渲染核心修改 */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <div style={{ width: 24, height: 24, borderRadius: '50%', background: 'var(--border-subtle)', overflow: 'hidden', display: 'grid', placeItems: 'center', fontSize: 10, color: 'var(--cyan)' }}>
+                    
+                    {/* 👇 这里修改了样式，没头像时也会显示高级渐变圆 */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <div style={{ 
+                        width: 28, height: 28, borderRadius: '50%', 
+                        background: 'linear-gradient(135deg, var(--violet), var(--cyan))', 
+                        overflow: 'hidden', display: 'grid', placeItems: 'center', 
+                        fontSize: 12, fontWeight: 'bold', color: '#fff' 
+                      }}>
                         {item.author_avatar ? (
-                          <img src={item.author_avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          <img 
+                            src={item.author_avatar} 
+                            alt={item.author_name} 
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                          />
                         ) : (
                           item.author_name?.charAt(0).toUpperCase() || 'U'
                         )}
                       </div>
-                      <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>{item.author_name}</span>
+                      <span style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 500 }}>{item.author_name}</span>
                     </div>
 
-                    <div style={{ display: 'flex', gap: 12, fontSize: 12, color: 'var(--text-dim)' }}>
+                    <div style={{ display: 'flex', gap: 12, fontSize: 13, color: 'var(--text-dim)' }}>
                       <button onClick={(e) => handleInteract(e, item.id, 'like')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts[item.id]?.liked ? 'var(--cyan)' : 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                        👍 {item.likes_count}
+                        {interacts[item.id]?.liked ? '❤️' : '🤍'} {item.likes_count}
+                      </button>
+                      <button onClick={(e) => handleInteract(e, item.id, 'dislike')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts[item.id]?.disliked ? 'var(--warning)' : 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 4 }}>
+                        👎 {item.dislikes_count}
                       </button>
                       <button onClick={(e) => handleInteract(e, item.id, 'collect')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts[item.id]?.collected ? 'var(--warning)' : 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                        ⭐ {item.collects_count}
+                        {interacts[item.id]?.collected ? '⭐' : '☆'}
                       </button>
                     </div>
                   </div>
