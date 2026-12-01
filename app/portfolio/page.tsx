@@ -2,7 +2,8 @@ import { createClient } from '@/lib/supabase/server';
 import PortfolioClient from './PortfolioClient';
 
 export const instant = false;
-export const revalidate = 0; // 强制不缓存，每次访问都拿最新数据
+export const dynamic = 'force-dynamic'; // 彻底关闭静态缓存，每次刷新必须重新查库
+export const revalidate = 0;
 
 export default async function PortfolioPage() {
   const supabase = await createClient();
@@ -17,32 +18,51 @@ export default async function PortfolioPage() {
 
   const items = rawPortfolios || [];
 
-  // 2. 提取所有作品的 user_id，去 profiles 表查最新头像和名字
+  // 2. 把有 user_id 的，和只有 author_name 的都提取出来
   const userIds = [...new Set(items.map((i) => i.user_id).filter(Boolean))];
-  let profileMap: Record<string, { avatar_url: string | null; username: string | null }> = {};
-  
+  const authorNames = [...new Set(items.map((i) => i.author_name).filter(Boolean))];
+
+  let profileMapById: Record<string, { avatar_url: string | null; username: string | null }> = {};
+  let profileMapByName: Record<string, { avatar_url: string | null; username: string | null }> = {};
+
+  // 3. 按 ID 去匹配用户表
   if (userIds.length > 0) {
     const { data: profiles } = await supabase
       .from('profiles')
       .select('id, avatar_url, username')
       .in('id', userIds);
-      
     if (profiles) {
-      profileMap = Object.fromEntries(profiles.map((p) => [p.id, p]));
+      profileMapById = Object.fromEntries(profiles.map((p) => [p.id, p]));
     }
   }
 
-  // 3. 把最新头像和最新名字合并进作品数据
+  // 4. 按名字去匹配用户表（对付没有 user_id 的后台代发作品）
+  if (authorNames.length > 0) {
+    const { data: profiles } = await supabase
+      .from('profiles')
+      .select('id, avatar_url, username')
+      .in('username', authorNames);
+    if (profiles) {
+      profileMapByName = Object.fromEntries(profiles.map((p) => [p.username, p]));
+    }
+  }
+
+  // 5. 把查到的头像和最新名字拼装进作品数据
   const portfolios = items.map((item) => {
-    const profile = profileMap[item.user_id];
+    // 优先按 user_id 找，找不到再按 author_name 找
+    const profile = item.user_id 
+      ? profileMapById[item.user_id] 
+      : profileMapByName[item.author_name];
+      
     return {
       ...item,
+      // 如果找到了头像就换上，如果没有，就保留原本的
       author_avatar: profile?.avatar_url || null,
       author_name: profile?.username || item.author_name || '匿名用户',
     };
   });
 
-  // 4. 查当前用户的互动状态（点赞/踩/收藏）
+  // 6. 查互动状态
   let userInteractions: any[] = [];
   if (user) {
     const { data } = await supabase
