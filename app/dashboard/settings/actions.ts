@@ -32,9 +32,8 @@ export async function updateProfile(data: {
   const { error } = await supabase.from('profiles').update(updateData).eq('id', user.id);
   
   if (error) return { success: false, error: error.message };
-  
-  // ★ 核心修改：全站刷新，解决头像和昵称不同步问题
-  revalidatePath('/', 'layout'); 
+  revalidatePath('/dashboard/settings');
+  revalidatePath('/dashboard');
   return { success: true };
 }
 
@@ -45,17 +44,6 @@ export async function updatePassword(newPassword: string) {
   if (newPassword.length < 6) return { success: false, error: '密码至少 6 位' };
 
   const { error } = await supabase.auth.updateUser({ password: newPassword });
-  
-  if (error) return { success: false, error: error.message };
-  return { success: true };
-}
-
-export async function deleteAccount() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { success: false, error: '未登录' };
-
-  const { error } = await supabase.rpc('delete_own_account');
   
   if (error) return { success: false, error: error.message };
   return { success: true };
