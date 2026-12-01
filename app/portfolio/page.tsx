@@ -2,7 +2,6 @@ import { createClient } from '@/lib/supabase/server';
 import PortfolioClient from './PortfolioClient';
 
 export const instant = false;
-export const revalidate = 0;
 
 export default async function PortfolioPage() {
   const supabase = await createClient();
@@ -17,7 +16,7 @@ export default async function PortfolioPage() {
 
   const items = rawPortfolios || [];
 
-  // 2. 提取所有作品的 user_id，去 profiles 表查最新头像和名字
+  // 2. 提取 user_id 去查最新头像和名字，拼装数据
   const userIds = [...new Set(items.map((i) => i.user_id).filter(Boolean))];
   let profileMap: Record<string, { avatar_url: string | null; username: string | null }> = {};
   
@@ -26,13 +25,11 @@ export default async function PortfolioPage() {
       .from('profiles')
       .select('id, avatar_url, username')
       .in('id', userIds);
-      
     if (profiles) {
       profileMap = Object.fromEntries(profiles.map((p) => [p.id, p]));
     }
   }
 
-  // 3. 把最新头像和最新名字合并进作品数据
   const portfolios = items.map((item) => {
     const profile = profileMap[item.user_id];
     return {
@@ -42,7 +39,7 @@ export default async function PortfolioPage() {
     };
   });
 
-  // 4. 查当前用户的互动状态
+  // 3. 查互动
   let userInteractions: any[] = [];
   if (user) {
     const { data } = await supabase
@@ -56,13 +53,13 @@ export default async function PortfolioPage() {
     <main className="page-container">
       <div className="ui-badge">
         <span className="ui-badge-dot" />
-        PORTFOLIO
+        GALLERY
       </div>
       <h1 className="ui-title">
         作品<span className="ui-title-gradient">广场</span>
       </h1>
       <p className="ui-subtitle">
-        在这里见证每一次交付。点赞、收藏你喜欢的作品，或者上传你自己的项目。
+        汇集学员的优秀 AIGC 实践作品、商业交付案例与创意灵感。
       </p>
 
       <PortfolioClient
