@@ -1,7 +1,5 @@
-import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
-import FollowButton from './FollowButton';
 
 export const instant = false;
 
@@ -9,89 +7,93 @@ export default async function AuthorPage({ params }: { params: Promise<{ name: s
   const { name } = await params;
   const decodedName = decodeURIComponent(name);
   const supabase = await createClient();
+
+  // 1. 找用户档案（支持 UUID 和 username 查找）
+  let profile = null;
+  const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(decodedName);
   
-  // ★ 核心修复：加 .select() 并确保拉最新
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('username', decodedName)
-    .single();
-    
-  if (!profile) notFound();
+  if (isUUID) {
+    const { data } = await supabase.from('profiles').select('*').eq('id', decodedName).single();
+    profile = data;
+  }
   
-  const { data: portfolios } = await supabase
-    .from('portfolios')
-    .select('*')
-    .eq('user_id', profile.id) // ★ 改用 user_id 匹配，避免更名后匹配失败
-    .eq('status', 'approved')
-    .order('created_at', { ascending: false });
-  
-  const { count: followersCount } = await supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', profile.id);
-  const { count: followingCount } = await supabase.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', profile.id);
-  
-  const { data: { user } } = await supabase.auth.getUser();
-  let isFollowing = false;
-  if (user) {
-    const { data: follow } = await supabase.from('follows').select('id').eq('follower_id', user.id).eq('following_id', profile.id).maybeSingle();
-    isFollowing = !!follow;
+  if (!profile) {
+    const { data } = await supabase.from('profiles').select('*').eq('username', decodedName).single();
+    profile = data;
   }
 
-  const totalLikes = (portfolios || []).reduce((acc, p) => acc + (p.likes_count || 0), 0);
+  // 兜底展示信息
+  const authorName = profile?.username || decodedName || '匿名创作者';
+  const authorAvatar = profile?.avatar_url || null;
+  const authorBio = profile?.bio || '这位创作者还没有填写简介。';
+  const authorInitial = authorName.charAt(0).toUpperCase();
+
+  // 2. 查该用户发布的作品
+  let query = supabase.from('portfolios').select('*').eq('status', 'approved');
+  
+  if (profile?.id) {
+    // 如果找到了真实用户，优先按 ID 查（最准）
+    query = query.eq('user_id', profile.id);
+  } else {
+    // 如果找不到真实用户，只能按名字匹配
+    query = query.eq('author_name', decodedName);
+  }
+  
+  const { data: portfolios } = await query;
+  const items = portfolios || [];
+
+  // 3. 计算总获赞数
+  const totalLikes = items.reduce((sum, item) => sum + (item.likes_count || 0), 0);
 
   return (
-    <main className="page-container">
+    <main className="page-container" style={{ paddingTop: 120 }}>
       <div className="ui-badge">
         <span className="ui-badge-dot" />
-        AUTHOR PROFILE
+        CREATOR PROFILE
       </div>
-      
-      <div className="ui-card" style={{ padding: '40px', marginBottom: '40px', display: 'flex', gap: '32px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
-        <div style={{ width: '120px', height: '120px', borderRadius: '50%', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', overflow: 'hidden', display: 'grid', placeItems: 'center', color: '#fff', fontSize: '48px', fontWeight: 'bold', flexShrink: 0 }}>
-          {/* ★ 强制渲染最新头像 */}
-          {profile.avatar_url ? (
-            <img src={profile.avatar_url} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+
+      {/* 作者名片 */}
+      <div className="ui-card" style={{ display: 'flex', alignItems: 'center', gap: 32, padding: 40, marginBottom: 48 }}>
+        <div style={{ width: 100, height: 100, borderRadius: '50%', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', overflow: 'hidden', display: 'grid', placeItems: 'center', fontSize: 40, fontWeight: 'bold', color: '#fff', flexShrink: 0 }}>
+          {authorAvatar ? (
+            <img src={authorAvatar} alt={authorName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           ) : (
-            decodedName.charAt(0).toUpperCase()
+            authorInitial
           )}
         </div>
-        <div style={{ flex: 1, minWidth: '260px' }}>
-          <h1 className="ui-title" style={{ fontSize: '32px', marginBottom: '8px' }}>{profile.username || decodedName}</h1>
-          <p className="ui-subtitle" style={{ margin: 0, marginBottom: '16px', fontSize: '15px' }}>{profile.bio || '这个创作者很低调，还没有写简介。'}</p>
-          
-          <div style={{ display: 'flex', gap: '24px', marginBottom: '24px' }}>
-            <div><strong style={{ color: 'var(--text-primary)', fontSize: '18px', fontFamily: 'Orbitron' }}>{portfolios?.length || 0}</strong> <span style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>作品</span></div>
-            <div><strong style={{ color: 'var(--text-primary)', fontSize: '18px', fontFamily: 'Orbitron' }}>{followersCount || 0}</strong> <span style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>粉丝</span></div>
-            <div><strong style={{ color: 'var(--text-primary)', fontSize: '18px', fontFamily: 'Orbitron' }}>{followingCount || 0}</strong> <span style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>关注</span></div>
-            <div><strong style={{ color: 'var(--text-primary)', fontSize: '18px', fontFamily: 'Orbitron' }}>{totalLikes}</strong> <span style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>获赞</span></div>
+        <div>
+          <h1 style={{ fontSize: '2rem', fontFamily: 'Syne, sans-serif', fontWeight: 800, color: 'var(--text-primary)', marginBottom: 12 }}>{authorName}</h1>
+          <p style={{ fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6, maxWidth: 600, marginBottom: 16 }}>{authorBio}</p>
+          <div style={{ display: 'flex', gap: 24, fontSize: 13, color: 'var(--text-dim)', fontFamily: 'Orbitron, sans-serif' }}>
+            <span>作品 {items.length}</span>
+            <span>获赞 {totalLikes}</span>
           </div>
-
-          {user && user.id !== profile.id && (
-            <FollowButton targetUserId={profile.id} initialIsFollowing={isFollowing} targetUsername={profile.username || decodedName} />
-          )}
         </div>
       </div>
 
-      <h2 className="ui-section-title">TA 的作品</h2>
-      {(portfolios || []).length === 0 ? (
-        <div className="ui-card" style={{ textAlign: 'center', padding: '60px' }}>
-          <div style={{ fontSize: '32px', marginBottom: '16px' }}>📭</div>
-          <p style={{ color: 'var(--text-secondary)' }}>还没有发布过作品</p>
+      {/* 作品网格 */}
+      <h2 className="ui-section-title" style={{ marginTop: 0 }}>TA 的作品</h2>
+      {items.length === 0 ? (
+        <div style={{ textAlign: 'center', padding: '60px 0', border: '1px dashed var(--border-subtle)', borderRadius: 20 }}>
+          <p style={{ color: 'var(--text-secondary)' }}>该创作者暂无展示的作品。</p>
         </div>
       ) : (
         <div className="ui-grid-3">
-          {portfolios!.map(p => (
-             <Link key={p.id} href={`/portfolio/${p.id}`} className="ui-card" style={{ padding: 0, overflow: 'hidden', textDecoration: 'none' }}>
-               <div style={{ height: '200px', background: 'var(--bg-void)', overflow: 'hidden' }}>
-                 <img src={p.cover_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'} alt={p.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-               </div>
-               <div style={{ padding: '20px' }}>
-                 <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>{p.title}</h3>
-                 <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>❤️ {p.likes_count} · ⭐ {p.collects_count}</div>
-               </div>
-             </Link>
+          {items.map((item) => (
+            <Link key={item.id} href={`/portfolio/${item.id}`} style={{ textDecoration: 'none' }}>
+              <div className="ui-card" style={{ padding: 0, overflow: 'hidden', height: '100%' }}>
+                <div style={{ position: 'relative', paddingTop: '60%', background: 'var(--bg-void)' }}>
+                  <img src={item.cover_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'} alt={item.title} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+                </div>
+                <div style={{ padding: 20 }}>
+                  <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>{item.title}</h3>
+                  <p style={{ fontSize: 12, color: 'var(--text-dim)' }}>{item.category}</p>
+                </div>
+              </div>
+            </Link>
           ))}
         </div>
       )}
     </main>
-  )
+  );
 }
