@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 import PortfolioClient from './PortfolioClient';
 
 export const instant = false;
+export const revalidate = 0; // 强制不缓存，每次访问都拿最新数据
 
 export default async function PortfolioPage() {
   const supabase = await createClient();

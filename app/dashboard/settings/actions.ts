@@ -8,7 +8,6 @@ export async function updateProfile(data: {
   bio: string;
   skills: string;
   github: string;
-  avatar_url?: string;
 }) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -24,16 +23,29 @@ export async function updateProfile(data: {
     skills: data.skills.split(/[,，]/).map(s => s.trim()).filter(Boolean),
     social_links: newLinks,
   };
-  
-  if (data.avatar_url) {
-    updateData.avatar_url = data.avatar_url;
-  }
 
   const { error } = await supabase.from('profiles').update(updateData).eq('id', user.id);
   
   if (error) return { success: false, error: error.message };
+  
+  // 刷新全站相关的所有路径
   revalidatePath('/dashboard/settings');
   revalidatePath('/dashboard');
+  revalidatePath('/portfolio');
+  return { success: true };
+}
+
+export async function updateAvatar(url: string) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: '未登录' };
+
+  const { error } = await supabase.from('profiles').update({ avatar_url: url }).eq('id', user.id);
+  if (error) return { success: false, error: error.message };
+  
+  // 关键：刷新广场和详情页缓存
+  revalidatePath('/dashboard/settings');
+  revalidatePath('/portfolio');
   return { success: true };
 }
 
