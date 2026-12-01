@@ -2,10 +2,11 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 
 export const instant = false;
+export const dynamic = 'force-dynamic';
 
 export default async function AuthorPage({ params }: { params: Promise<{ name: string }> }) {
-  const { name } = await params;
-  const decodedName = decodeURIComponent(name);
+  const resolvedParams = await params;
+  const decodedName = decodeURIComponent(resolvedParams.name || '');
   const supabase = await createClient();
 
   // 1. 找用户档案（支持 UUID 和 username 查找）
@@ -22,24 +23,22 @@ export default async function AuthorPage({ params }: { params: Promise<{ name: s
     profile = data;
   }
 
-  // 兜底展示信息
+  // 兜底展示信息：哪怕没找到用户，也能展示出名字，不 404
   const authorName = profile?.username || decodedName || '匿名创作者';
   const authorAvatar = profile?.avatar_url || null;
   const authorBio = profile?.bio || '这位创作者还没有填写简介。';
   const authorInitial = authorName.charAt(0).toUpperCase();
 
-  // 2. 查该用户发布的作品
+  // 2. 查作品：如果有真实 ID 就按 ID 查，没有就按名字查
   let query = supabase.from('portfolios').select('*').eq('status', 'approved');
   
   if (profile?.id) {
-    // 如果找到了真实用户，优先按 ID 查（最准）
     query = query.eq('user_id', profile.id);
   } else {
-    // 如果找不到真实用户，只能按名字匹配
     query = query.eq('author_name', decodedName);
   }
   
-  const { data: portfolios } = await query;
+  const { data: portfolios } = await query.order('created_at', { ascending: false });
   const items = portfolios || [];
 
   // 3. 计算总获赞数

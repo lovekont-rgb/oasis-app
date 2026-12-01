@@ -22,7 +22,6 @@ export default function PortfolioClient({
 
   const categories = ['全部', '作品集', '优秀作品', '兼职接单'];
 
-  // 初始化互动状态
   const initialInteracts = useMemo(() => {
     const map: Record<number, { liked: boolean; disliked: boolean; collected: boolean }> = {};
     userInteractions.forEach((i) => {
@@ -36,7 +35,6 @@ export default function PortfolioClient({
 
   const [interacts, setInteracts] = useState(initialInteracts);
 
-  // 筛选与排序
   const filtered = useMemo(() => {
     let list = [...portfolios];
     if (category !== '全部') {
@@ -50,10 +48,9 @@ export default function PortfolioClient({
     return list;
   }, [portfolios, category, sort]);
 
-  // 点赞/踩/收藏 交互
   const handleInteract = async (e: React.MouseEvent, id: number, type: 'like' | 'dislike' | 'collect') => {
     e.preventDefault();
-    e.stopPropagation(); // 阻止冒泡，防止跳转详情页
+    e.stopPropagation();
     if (!currentUser) {
       alert('请先登录再操作！');
       return;
@@ -62,7 +59,6 @@ export default function PortfolioClient({
     const stateKey = type === 'like' ? 'liked' : type === 'dislike' ? 'disliked' : 'collected';
     const isActive = interacts[id]?.[stateKey] || false;
     
-    // 乐观更新前端状态
     const newInteracts = { ...interacts, [id]: { ...interacts[id], [stateKey]: !isActive } };
     if (type === 'like' && !isActive) newInteracts[id].disliked = false;
     if (type === 'dislike' && !isActive) newInteracts[id].liked = false;
@@ -75,7 +71,6 @@ export default function PortfolioClient({
     });
     setPortfolios(newList);
 
-    // 写库
     if (isActive) {
       await supabase.from('portfolio_interactions').delete().eq('portfolio_id', id).eq('user_id', currentUser.id).eq('type', type);
     } else {
@@ -85,15 +80,16 @@ export default function PortfolioClient({
     }
   };
 
-  // 点击头像或名字去作者主页（阻止冒泡）
   const goToAuthor = (e: React.MouseEvent, item: any) => {
     e.preventDefault();
     e.stopPropagation();
-    const target = item.user_id || encodeURIComponent(item.author_name || '');
-    if (target) router.push(`/portfolio/author/${target}`);
+    const target = item.user_id || item.author_name;
+    if (target) {
+      // 统一进行 URI 编码，防止名字里有特殊字符导致路由崩溃
+      router.push(`/portfolio/author/${encodeURIComponent(target)}`);
+    }
   };
 
-  // 跳转去发布作品
   const handlePublish = () => {
     if (!currentUser) {
       router.push('/login');
@@ -104,7 +100,6 @@ export default function PortfolioClient({
 
   return (
     <>
-      {/* 工具栏：左侧分类，右侧排序 */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 32, flexWrap: 'wrap', gap: 16 }}>
         <div style={{ display: 'flex', gap: 8 }}>
           {categories.map((c) => (
@@ -135,7 +130,6 @@ export default function PortfolioClient({
         </div>
       </div>
 
-      {/* 作品网格 */}
       {filtered.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '80px 0', border: '1px dashed var(--border-subtle)', borderRadius: 20 }}>
           <div style={{ fontSize: 40, marginBottom: 16 }}>🎨</div>
@@ -150,7 +144,6 @@ export default function PortfolioClient({
               onClick={() => router.push(`/portfolio/${item.id}`)} 
               style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '100%', cursor: 'pointer' }}
             >
-              {/* 缩略图 */}
               <div style={{ position: 'relative', paddingTop: '65%', background: 'var(--bg-void)' }}>
                 <img 
                   src={item.cover_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'} 
@@ -159,7 +152,6 @@ export default function PortfolioClient({
                 />
               </div>
 
-              {/* 文字信息 */}
               <div style={{ padding: '20px 20px 16px 20px', display: 'flex', flexDirection: 'column', flex: 1 }}>
                 <h3 style={{ fontSize: 18, fontFamily: 'Syne, sans-serif', fontWeight: 700, marginBottom: 8, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {item.title}
@@ -168,14 +160,9 @@ export default function PortfolioClient({
                   {item.category}
                 </p>
                 
-                {/* 底部作者与互动区 */}
                 <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--border-subtle)', paddingTop: 16 }}>
                   
-                  {/* 作者信息（点击去主页） */}
-                  <div 
-                    onClick={(e) => goToAuthor(e, item)} 
-                    style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}
-                  >
+                  <div onClick={(e) => goToAuthor(e, item)} style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
                     <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', overflow: 'hidden', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 'bold', color: '#fff' }}>
                       {item.author_avatar ? (
                         <img src={item.author_avatar} alt={item.author_name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -188,7 +175,6 @@ export default function PortfolioClient({
                     </span>
                   </div>
 
-                  {/* 互动按钮 */}
                   <div style={{ display: 'flex', gap: 16, fontSize: 13, color: 'var(--text-dim)' }}>
                     <button 
                       onClick={(e) => handleInteract(e, item.id, 'like')} 
@@ -216,7 +202,6 @@ export default function PortfolioClient({
         </div>
       )}
 
-      {/* 悬浮发布按钮 */}
       <button 
         onClick={handlePublish}
         style={{
