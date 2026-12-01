@@ -7,39 +7,66 @@ export default async function PortfolioPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  // ★ 核心修复：通过 user_id 联表查询 profiles 表，实时获取最新昵称和头像
-  const { data: portfolios } = await supabase
+  // 1. 查作品
+  const { data: rawPortfolios } = await supabase
     .from('portfolios')
-    .select('*, profiles!user_id(username, avatar_url)')
+    .select('*')
     .eq('status', 'approved')
     .order('created_at', { ascending: false });
 
-  // 查询当前用户的互动记录
-  let interactions: any[] = [];
+  const items = rawPortfolios || [];
+
+  // 2. 提取所有作品的 user_id，去 profiles 表查最新头像和名字
+  const userIds = [...new Set(items.map((i) => i.user_id).filter(Boolean))];
+  let profileMap: Record<string, { avatar_url: string | null; username: string | null }> = {};
+  
+  if (userIds.length > 0) {
+    const { data: profiles } = await supabase
+      .from('profiles')
+      .select('id, avatar_url, username')
+      .in('id', userIds);
+      
+    if (profiles) {
+      profileMap = Object.fromEntries(profiles.map((p) => [p.id, p]));
+    }
+  }
+
+  // 3. 把最新头像和最新名字合并进作品数据
+  const portfolios = items.map((item) => {
+    const profile = profileMap[item.user_id];
+    return {
+      ...item,
+      author_avatar: profile?.avatar_url || null,
+      author_name: profile?.username || item.author_name || '匿名用户',
+    };
+  });
+
+  // 4. 查当前用户的互动状态（点赞/踩/收藏）
+  let userInteractions: any[] = [];
   if (user) {
     const { data } = await supabase
       .from('portfolio_interactions')
       .select('*')
       .eq('user_id', user.id);
-    interactions = data || [];
+    userInteractions = data || [];
   }
 
   return (
     <main className="page-container">
       <div className="ui-badge">
         <span className="ui-badge-dot" />
-        SHOWCASE
+        PORTFOLIO
       </div>
       <h1 className="ui-title">
         作品<span className="ui-title-gradient">广场</span>
       </h1>
       <p className="ui-subtitle">
-        浏览学员的实战作品，点赞、收藏或留言，见证真实的交付。
+        在这里见证每一次交付。点赞、收藏你喜欢的作品，或者上传你自己的项目。
       </p>
 
       <PortfolioClient
-        initialPortfolios={portfolios || []}
-        initialInteractions={interactions}
+        initialPortfolios={portfolios}
+        userInteractions={userInteractions}
         currentUser={user}
       />
     </main>

@@ -1,5 +1,4 @@
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import DetailInteraction from './DetailInteraction';
 
@@ -8,76 +7,98 @@ export const instant = false;
 export default async function PortfolioDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
 
-  const { data: portfolio } = await supabase
+  // 1. 查作品
+  const { data: item } = await supabase
     .from('portfolios')
-    .select('*, profiles!user_id(username, avatar_url, bio)')
+    .select('*')
     .eq('id', id)
     .single();
 
-  if (!portfolio) notFound();
+  if (!item) notFound();
 
-  // ★ 修复：评论联表查询 profiles 拿头像
+  // 2. 查作者最新的资料
+  const { data: author } = await supabase
+    .from('profiles')
+    .select('avatar_url, username, bio')
+    .eq('id', item.user_id)
+    .single();
+
+  const authorName = author?.username || item.author_name || '匿名用户';
+  const authorAvatar = author?.avatar_url || null;
+  const authorBio = author?.bio || '这位创作者还没有填写简介。';
+
+  // 3. 查评论
   const { data: comments } = await supabase
     .from('portfolio_comments')
-    .select('*, profiles!user_id(username, avatar_url)')
+    .select('*')
     .eq('portfolio_id', id)
     .order('created_at', { ascending: false });
 
-  let interactions: any[] = [];
+  // 4. 查当前用户互动
+  const { data: { user } } = await supabase.auth.getUser();
+  let userInteracts: any[] = [];
   if (user) {
-    const { data } = await supabase.from('portfolio_interactions').select('*').eq('portfolio_id', id).eq('user_id', user.id);
-    interactions = data || [];
+    const { data } = await supabase
+      .from('portfolio_interactions')
+      .select('*')
+      .eq('portfolio_id', id)
+      .eq('user_id', user.id);
+    userInteracts = data || [];
   }
-  
-  const authorName = portfolio.profiles?.username || portfolio.author_name;
-  const authorAvatar = portfolio.profiles?.avatar_url;
-  const authorBio = portfolio.profiles?.bio;
+
+  const authorInitial = authorName.charAt(0).toUpperCase();
 
   return (
-    <main className="page-container">
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '40px', alignItems: 'start' }}>
+    <main className="page-container" style={{ paddingTop: 120 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 40, alignItems: 'start' }}>
+        
+        {/* 左侧：媒体与内容 */}
         <div>
-          <div style={{ background: '#000', borderRadius: '16px', overflow: 'hidden', border: '1px solid var(--border-subtle)', minHeight: '400px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            {portfolio.file_type === 'video' ? (
-              <video src={portfolio.file_url} controls style={{ width: '100%', maxHeight: '600px' }} />
+          <div style={{ width: '100%', borderRadius: 16, overflow: 'hidden', background: '#000', marginBottom: 32, border: '1px solid var(--border-subtle)' }}>
+            {item.file_type === 'video' ? (
+              <video src={item.file_url} controls style={{ width: '100%', display: 'block' }} />
             ) : (
-              <iframe src={portfolio.file_url} style={{ width: '100%', height: '600px', border: 'none' }} />
+              <iframe src={item.file_url} style={{ width: '100%', height: '600px', border: 'none' }} />
             )}
           </div>
-          
-          <div style={{ marginTop: '32px' }}>
-            <h1 style={{ fontSize: '28px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '16px' }}>{portfolio.title}</h1>
-            <p style={{ fontSize: '15px', color: 'var(--text-secondary)', lineHeight: 1.8, whiteSpace: 'pre-wrap' }}>{portfolio.content}</p>
+          <h1 style={{ fontSize: '2.5rem', fontFamily: 'Syne, sans-serif', fontWeight: 800, marginBottom: 16, color: 'var(--text-primary)' }}>{item.title}</h1>
+          <p style={{ fontSize: 15, color: 'var(--text-secondary)', lineHeight: 1.8, marginBottom: 24, whiteSpace: 'pre-wrap' }}>{item.content}</p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 40 }}>
+            {item.tools?.map((t: string) => (
+              <span key={t} style={{ fontSize: 12, padding: '4px 12px', borderRadius: 100, border: '1px solid var(--border-subtle)', color: 'var(--text-dim)' }}>{t}</span>
+            ))}
           </div>
-
-          {/* 传入评论和当前用户 */}
-          <DetailInteraction 
-            portfolioId={portfolio.id} 
-            initialInteractions={interactions} 
-            initialComments={comments || []} 
-            currentUser={user} 
-          />
         </div>
 
-        <div style={{ position: 'sticky', top: '100px' }}>
-          <div className="ui-card" style={{ textAlign: 'center', padding: '32px 24px' }}>
-            <Link href={`/portfolio/author/${encodeURIComponent(authorName)}`} style={{ display: 'inline-block', width: '80px', height: '80px', borderRadius: '50%', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', overflow: 'hidden', marginBottom: '16px', textDecoration: 'none' }}>
+        {/* 右侧：作者卡与互动 */}
+        <div style={{ position: 'sticky', top: 100 }}>
+          <div className="ui-card" style={{ padding: 24, textAlign: 'center', marginBottom: 24 }}>
+            {/* 👇 详情页头像渲染核心修改 */}
+            <div style={{ width: 80, height: 80, borderRadius: '50%', margin: '0 auto 16px', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', overflow: 'hidden', display: 'grid', placeItems: 'center', fontSize: 32, fontWeight: 'bold', color: '#fff' }}>
               {authorAvatar ? (
                 <img src={authorAvatar} alt={authorName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               ) : (
-                <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: '#fff', fontSize: '32px', fontWeight: 'bold' }}>{authorName.charAt(0).toUpperCase()}</div>
+                authorInitial
               )}
-            </Link>
-            <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>
-              <Link href={`/portfolio/author/${encodeURIComponent(authorName)}`} style={{ color: 'inherit', textDecoration: 'none' }}>{authorName}</Link>
-            </h2>
-            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '24px' }}>{authorBio || '这个创作者很低调，还没有写简介。'}</p>
-            <Link href={`/portfolio/author/${encodeURIComponent(authorName)}`} style={{ display: 'block', padding: '10px', borderRadius: '100px', border: '1px solid var(--cyan)', color: 'var(--cyan)', textDecoration: 'none', fontSize: '14px', fontWeight: 'bold' }}>
-              查看主页
-            </Link>
+            </div>
+            <h3 style={{ fontSize: 18, fontWeight: 700, marginBottom: 8, color: 'var(--text-primary)' }}>{authorName}</h3>
+            <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: 16 }}>{authorBio}</p>
+            {item.category === '兼职接单' && (
+              <button style={{ width: '100%', padding: '10px 0', borderRadius: 100, border: 'none', background: 'var(--cyan)', color: '#05070d', fontWeight: 700, cursor: 'pointer', marginTop: 16 }}>联系 TA</button>
+            )}
           </div>
+
+          {/* 互动组件（保持原样，将当前查出来的互动数据传进去） */}
+          <DetailInteraction
+            portfolioId={item.id}
+            initialLikes={item.likes_count}
+            initialDislikes={item.dislikes_count}
+            initialCollects={item.collects_count}
+            initialComments={comments || []}
+            userInteracts={userInteracts}
+            currentUser={user}
+          />
         </div>
       </div>
     </main>

@@ -2,98 +2,156 @@
 
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { formatDateTime } from '@/lib/format';
+import { useRouter } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
 
-export default function PortfolioClient({ 
-  initialPortfolios, 
-  initialInteractions,
-  currentUser 
-}: { 
-  initialPortfolios: any[], 
-  initialInteractions: any[],
-  currentUser: any 
+export default function PortfolioClient({
+  initialPortfolios,
+  userInteractions,
+  currentUser,
+}: {
+  initialPortfolios: any[];
+  userInteractions: any[];
+  currentUser: any;
 }) {
-  const [portfolios] = useState(initialPortfolios);
-  const [filter, setFilter] = useState('全部');
-  const [sortBy, setSortBy] = useState('最新');
+  const router = useRouter();
+  const supabase = createClient();
+  
+  const [portfolios, setPortfolios] = useState(initialPortfolios);
+  const [category, setCategory] = useState('全部');
+  const [sort, setSort] = useState<'newest' | 'hottest'>('newest');
 
+  const categories = ['全部', '作品集', '优秀作品', '兼职接单'];
+
+  // 初始化互动状态
+  const initialInteracts = useMemo(() => {
+    const map: Record<number, { liked: boolean; disliked: boolean; collected: boolean }> = {};
+    userInteractions.forEach((i) => {
+      if (!map[i.portfolio_id]) map[i.portfolio_id] = { liked: false, disliked: false, collected: false };
+      if (i.type === 'like') map[i.portfolio_id].liked = true;
+      if (i.type === 'dislike') map[i.portfolio_id].disliked = true;
+      if (i.type === 'collect') map[i.portfolio_id].collected = true;
+    });
+    return map;
+  }, [userInteractions]);
+
+  const [interacts, setInteracts] = useState(initialInteracts);
+
+  // 筛选和排序
   const filtered = useMemo(() => {
-    let list = portfolios;
-    if (filter !== '全部') {
-      list = list.filter(p => p.category === filter);
+    let list = [...portfolios];
+    if (category !== '全部') {
+      list = list.filter((p) => p.category === category);
     }
-    if (sortBy === '最热') {
-      list = [...list].sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0));
+    if (sort === 'hottest') {
+      list.sort((a, b) => b.likes_count - a.likes_count);
+    } else {
+      list.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
     }
     return list;
-  }, [portfolios, filter, sortBy]);
+  }, [portfolios, category, sort]);
+
+  const handleInteract = async (e: React.MouseEvent, id: number, type: 'like' | 'dislike' | 'collect') => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!currentUser) {
+      alert('请先登录再操作！');
+      return;
+    }
+
+    const stateKey = type === 'like' ? 'liked' : type === 'dislike' ? 'disliked' : 'collected';
+    const isActive = interacts[id]?.[stateKey] || false;
+    
+    // 乐观更新
+    const newInteracts = { ...interacts, [id]: { ...interacts[id], [stateKey]: !isActive } };
+    // 如果是取消踩/赞，互斥处理
+    if (type === 'like' && !isActive) newInteracts[id].disliked = false;
+    if (type === 'dislike' && !isActive) newInteracts[id].liked = false;
+    setInteracts(newInteracts);
+
+    const newList = portfolios.map((p) => {
+      if (p.id !== id) return p;
+      const countKey = type === 'like' ? 'likes_count' : type === 'dislike' ? 'dislikes_count' : 'collects_count';
+      return { ...p, [countKey]: Math.max(0, p[countKey] + (isActive ? -1 : 1)) };
+    });
+    setPortfolios(newList);
+
+    // 写入数据库
+    if (isActive) {
+      await supabase.from('portfolio_interactions').delete().eq('portfolio_id', id).eq('user_id', currentUser.id).eq('type', type);
+    } else {
+      await supabase.from('portfolio_interactions').insert({ portfolio_id: id, user_id: currentUser.id, type });
+      if (type === 'like') await supabase.from('portfolio_interactions').delete().eq('portfolio_id', id).eq('user_id', currentUser.id).eq('type', 'dislike');
+      if (type === 'dislike') await supabase.from('portfolio_interactions').delete().eq('portfolio_id', id).eq('user_id', currentUser.id).eq('type', 'like');
+    }
+  };
 
   return (
-    <div>
-      {/* 工具栏 */}
-      <div style={{ display: 'flex', gap: '16px', marginBottom: '32px', flexWrap: 'wrap' }}>
-        {['全部', '作品集', '优秀作品', '兼职接单'].map(cat => (
-          <button key={cat} onClick={() => setFilter(cat)} style={{ padding: '8px 20px', borderRadius: '100px', border: `1px solid ${filter === cat ? 'var(--cyan)' : 'var(--border-subtle)'}`, background: filter === cat ? 'var(--cyan)' : 'transparent', color: filter === cat ? '#05070d' : 'var(--text-secondary)', fontSize: '14px', cursor: 'pointer', fontWeight: filter === cat ? 'bold' : 'normal', transition: 'all 0.2s' }}>
-            {cat}
-          </button>
-        ))}
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: '8px' }}>
-          <button onClick={() => setSortBy('最新')} style={{ background: 'none', border: 'none', color: sortBy === '最新' ? 'var(--cyan)' : 'var(--text-secondary)', cursor: 'pointer', fontSize: '14px' }}>最新</button>
+    <>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 32, flexWrap: 'wrap', gap: 16 }}>
+        <div style={{ display: 'flex', gap: 8 }}>
+          {categories.map((c) => (
+            <button key={c} onClick={() => setCategory(c)} style={{
+              padding: '8px 16px', borderRadius: 100, fontSize: 13, cursor: 'pointer',
+              border: `1px solid ${category === c ? 'var(--cyan)' : 'var(--border-subtle)'}`,
+              background: category === c ? 'var(--cyan)' : 'transparent',
+              color: category === c ? '#05070d' : 'var(--text-secondary)',
+              fontWeight: category === c ? 'bold' : 'normal', transition: '0.2s'
+            }}>{c}</button>
+          ))}
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button onClick={() => setSort('newest')} style={{ background: 'none', border: 'none', color: sort === 'newest' ? 'var(--cyan)' : 'var(--text-dim)', fontSize: 13, cursor: 'pointer' }}>最新</button>
           <span style={{ color: 'var(--border-subtle)' }}>|</span>
-          <button onClick={() => setSortBy('最热')} style={{ background: 'none', border: 'none', color: sortBy === '最热' ? 'var(--cyan)' : 'var(--text-secondary)', cursor: 'pointer', fontSize: '14px' }}>最热</button>
+          <button onClick={() => setSort('hottest')} style={{ background: 'none', border: 'none', color: sort === 'hottest' ? 'var(--cyan)' : 'var(--text-dim)', fontSize: 13, cursor: 'pointer' }}>最热</button>
         </div>
       </div>
 
-      {/* 列表 */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '24px' }}>
-        {filtered.map(p => {
-          // ★ 核心修复：优先从 profiles 联表取头像和名字
-          const authorName = p.profiles?.username || p.author_name || '匿名用户';
-          const authorAvatar = p.profiles?.avatar_url;
-          
-          return (
-            <div key={p.id} className="ui-card" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-              <Link href={`/portfolio/${p.id}`} style={{ display: 'block', height: '220px', background: 'var(--bg-void)', overflow: 'hidden', textDecoration: 'none' }}>
-                <img src={p.cover_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'} alt={p.title} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.3s' }} />
-              </Link>
-              <div style={{ padding: '20px', flex: 1, display: 'flex', flexDirection: 'column' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-                  {/* 头像展示 */}
-                  <Link href={`/portfolio/author/${encodeURIComponent(authorName)}`} style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', overflow: 'hidden', display: 'grid', placeItems: 'center', flexShrink: 0, textDecoration: 'none', color: '#fff', fontSize: '14px', fontWeight: 'bold' }}>
-                    {authorAvatar ? (
-                      <img src={authorAvatar} alt={authorName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    ) : (
-                      authorName.charAt(0).toUpperCase()
-                    )}
-                  </Link>
-                  <Link href={`/portfolio/author/${encodeURIComponent(authorName)}`} style={{ fontSize: '13px', color: 'var(--text-secondary)', textDecoration: 'none' }}>
-                    {authorName}
-                  </Link>
-                  <span style={{ fontSize: '11px', color: 'var(--text-dim)', marginLeft: 'auto' }}>
-                    {formatDateTime(p.created_at).split(' ')[0]}
-                  </span>
+      {filtered.length === 0 ? (
+        <div style={{ textAlign: 'center', padding: '80px 0', border: '1px dashed var(--border-subtle)', borderRadius: 20 }}>
+          <div style={{ fontSize: 40, marginBottom: 16 }}>🎨</div>
+          <p style={{ color: 'var(--text-secondary)' }}>该分类下暂无作品，去发布一个吧！</p>
+        </div>
+      ) : (
+        <div className="ui-grid-3">
+          {filtered.map((item) => (
+            <Link key={item.id} href={`/portfolio/${item.id}`} style={{ textDecoration: 'none' }}>
+              <div className="ui-card" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '100%' }}>
+                <div style={{ position: 'relative', paddingTop: '60%', background: 'var(--bg-void)' }}>
+                  <img src={item.cover_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'} alt={item.title} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
                 </div>
-                <Link href={`/portfolio/${p.id}`} style={{ textDecoration: 'none' }}>
-                  <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px', lineHeight: 1.4 }}>{p.title}</h3>
-                </Link>
-                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', marginBottom: '20px', flex: 1 }}>{p.content}</p>
-                <div style={{ display: 'flex', gap: '20px', borderTop: '1px solid var(--border-subtle)', paddingTop: '16px', fontSize: '13px', color: 'var(--text-dim)' }}>
-                  <span>❤️ {p.likes_count}</span>
-                  <span>💔 {p.dislikes_count}</span>
-                  <span>⭐ {p.collects_count}</span>
+                <div style={{ padding: 20, display: 'flex', flexDirection: 'column', flex: 1 }}>
+                  <h3 style={{ fontSize: 16, fontFamily: 'Syne, sans-serif', fontWeight: 700, marginBottom: 8, color: 'var(--text-primary)' }}>{item.title}</h3>
+                  <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.content}</p>
+                  
+                  <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--border-subtle)', paddingTop: 16 }}>
+                    {/* 👇 头像渲染核心修改 */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ width: 24, height: 24, borderRadius: '50%', background: 'var(--border-subtle)', overflow: 'hidden', display: 'grid', placeItems: 'center', fontSize: 10, color: 'var(--cyan)' }}>
+                        {item.author_avatar ? (
+                          <img src={item.author_avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        ) : (
+                          item.author_name?.charAt(0).toUpperCase() || 'U'
+                        )}
+                      </div>
+                      <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>{item.author_name}</span>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 12, fontSize: 12, color: 'var(--text-dim)' }}>
+                      <button onClick={(e) => handleInteract(e, item.id, 'like')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts[item.id]?.liked ? 'var(--cyan)' : 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 4 }}>
+                        👍 {item.likes_count}
+                      </button>
+                      <button onClick={(e) => handleInteract(e, item.id, 'collect')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts[item.id]?.collected ? 'var(--warning)' : 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 4 }}>
+                        ⭐ {item.collects_count}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
-      
-      {filtered.length === 0 && (
-        <div style={{ textAlign: 'center', padding: '80px 24px', border: '1px dashed var(--border-subtle)', borderRadius: '20px' }}>
-          <div style={{ fontSize: '40px', marginBottom: '16px' }}>📭</div>
-          <p style={{ color: 'var(--text-secondary)' }}>该分类下暂无作品。</p>
+            </Link>
+          ))}
         </div>
       )}
-    </div>
+    </>
   );
 }
