@@ -129,8 +129,8 @@ export default function PortfolioClient({
       ) : (
         <div className="ui-grid-3">
           {filtered.map((item) => {
-            // 🔥 核心：不管有没有 user_id 还是 author_name，绝对不返回 undefined
-            const targetAuthor = item.user_id || item.author_name || String(item.id);
+            // 取 ID 或名字作为跳转目标，绝对不为空
+            const target = item.user_id || item.author_name || String(item.id);
             
             return (
               <div 
@@ -153,8 +153,9 @@ export default function PortfolioClient({
                   
                   <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--border-subtle)', paddingTop: 16 }}>
                     
+                    {/* 点击跳转作者主页 */}
                     <Link 
-                      href={`/portfolio/author/${encodeURIComponent(targetAuthor)}`}
+                      href={`/portfolio/author/${encodeURIComponent(target)}`}
                       onClick={(e) => e.stopPropagation()}
                       style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', cursor: 'pointer' }}
                     >
@@ -165,7 +166,7 @@ export default function PortfolioClient({
                           item.author_name?.charAt(0).toUpperCase() || 'U'
                         )}
                       </div>
-                      <span style={{ fontSize: 13, color: 'var(--text-secondary)', transition: '0.2s' }} onMouseEnter={e => (e.target as HTMLElement).style.color = 'var(--cyan)'} onMouseLeave={e => (e.target as HTMLElement).style.color = 'var(--text-secondary)'}>
+                      <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
                         {item.author_name || '匿名'}
                       </span>
                     </Link>
@@ -200,8 +201,6 @@ export default function PortfolioClient({
           cursor: 'pointer', boxShadow: '0 10px 30px rgba(0, 212, 255, 0.4)',
           transition: 'all 0.3s ease'
         }}
-        onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-4px)'; e.currentTarget.style.boxShadow = '0 15px 40px rgba(0, 212, 255, 0.6)'; }}
-        onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 10px 30px rgba(0, 212, 255, 0.4)'; }}
       >
         <span style={{ fontSize: 18 }}>✨</span> 发布我的作品
       </button>

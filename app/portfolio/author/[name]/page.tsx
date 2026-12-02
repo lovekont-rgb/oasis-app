@@ -3,56 +3,46 @@ import { createClient } from '@/lib/supabase/server';
 
 export const instant = false;
 
-export default async function AuthorPage(props: { params: Promise<any> }) {
+export default async function AuthorPage(props: { params: Promise<{ name: string }> }) {
   const params = await props.params;
-  // 兼容文件夹叫 [name] 或者 [id] 的情况
-  const routeParam = params.name || params.id || Object.values(params)[0];
-  const decodedName = decodeURIComponent(routeParam || '');
-
+  const authorName = decodeURIComponent(params.name || '');
   const supabase = await createClient();
 
-  // 1. 查用户（使用 maybeSingle，找不到时返回 null 而不是抛错）
-  let profile = null;
-  const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(decodedName);
-  
-  if (isUUID) {
-    const { data } = await supabase.from('profiles').select('*').eq('id', decodedName).maybeSingle();
-    profile = data;
-  } else {
-    const { data } = await supabase.from('profiles').select('*').eq('username', decodedName).maybeSingle();
-    profile = data;
-  }
-
-  // 2. 构建展示数据（强兜底，绝不空白）
-  const authorName = profile?.username || decodedName || '匿名创作者';
-  const authorAvatar = profile?.avatar_url || null;
-  const authorBio = profile?.bio || '热爱 AIGC';
-  const authorInitial = authorName.charAt(0).toUpperCase();
-
-  // 3. 查询作品
   let items: any[] = [];
-  
-  if (profile?.id) {
-    const { data } = await supabase.from('portfolios').select('*').eq('user_id', profile.id).eq('status', 'approved').order('created_at', { ascending: false });
-    items = data || [];
-  } 
-  
-  // 如果按 ID 查不到，或者没有档案，尝试用名字兜底查一次
-  if (items.length === 0 && decodedName) {
-    const { data } = await supabase.from('portfolios').select('*').eq('author_name', decodedName).eq('status', 'approved').order('created_at', { ascending: false });
-    if (data) items = data;
+  let profile = null;
+
+  try {
+    // 1. 尝试按名字查用户（用 maybeSingle 绝不报错）
+    const { data: p } = await supabase.from('profiles').select('*').eq('username', authorName).maybeSingle();
+    profile = p;
+
+    // 2. 查作品：如果有账号按ID查，没账号按名字查
+    if (profile) {
+      const { data } = await supabase.from('portfolios').select('*').eq('user_id', profile.id);
+      items = data || [];
+    } else {
+      const { data } = await supabase.from('portfolios').select('*').eq('author_name', authorName);
+      items = data || [];
+    }
+  } catch (err) {
+    // 即使查库报错，也强行走到渲染，绝不白屏
   }
 
+  const displayName = profile?.username || authorName || '匿名创作者';
+  const displayBio = profile?.bio || '热爱AIGC';
+  const displayAvatar = profile?.avatar_url || null;
   const totalLikes = items.reduce((sum, item) => sum + (item.likes_count || 0), 0);
-  
+
   return (
     <main className="page-container" style={{ paddingTop: 120, paddingBottom: 80 }}>
+      
+      {/* 顶部标签 */}
       <div className="ui-badge" style={{ marginBottom: 24 }}>
         <span className="ui-badge-dot" />
         AUTHOR PROFILE
       </div>
 
-      {/* 作者名片 */}
+      {/* 个人名片（100% 复刻截图） */}
       <div 
         className="ui-card" 
         style={{ 
@@ -66,6 +56,7 @@ export default async function AuthorPage(props: { params: Promise<any> }) {
           borderRadius: 24
         }}
       >
+        {/* 头像 */}
         <div style={{ 
           width: 120, height: 120, borderRadius: '50%', 
           background: 'linear-gradient(135deg, var(--violet), var(--cyan))', 
@@ -73,29 +64,23 @@ export default async function AuthorPage(props: { params: Promise<any> }) {
           fontSize: 48, fontWeight: 'bold', color: '#fff', flexShrink: 0,
           boxShadow: '0 0 40px rgba(0, 212, 255, 0.2)'
         }}>
-          {authorAvatar ? (
-            <img src={authorAvatar} alt={authorName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          {displayAvatar ? (
+            <img src={displayAvatar} alt={displayName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           ) : (
-            authorInitial
+            displayName.charAt(0).toUpperCase()
           )}
         </div>
 
+        {/* 信息区 */}
         <div style={{ flex: 1 }}>
-          <h1 style={{ 
-            fontSize: '3rem', 
-            fontFamily: 'Syne, sans-serif', 
-            fontWeight: 900, 
-            color: '#fff', 
-            marginBottom: 12,
-            letterSpacing: '-0.02em'
-          }}>
-            {authorName}
+          <h1 style={{ fontSize: '3rem', fontFamily: 'Syne, sans-serif', fontWeight: 900, color: '#fff', marginBottom: 12, letterSpacing: '-0.02em' }}>
+            {displayName}
           </h1>
-          
           <p style={{ fontSize: 15, color: 'var(--text-secondary)', marginBottom: 24 }}>
-            {authorBio}
+            {displayBio}
           </p>
           
+          {/* 数据栏 */}
           <div style={{ display: 'flex', gap: 32, fontSize: 14, color: 'var(--text-primary)', marginBottom: 32, fontFamily: 'Orbitron, sans-serif' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 20, fontWeight: 700 }}>{items.length}</span>
@@ -115,21 +100,13 @@ export default async function AuthorPage(props: { params: Promise<any> }) {
             </div>
           </div>
 
-          <button style={{
-            padding: '8px 32px',
-            borderRadius: 100,
-            background: 'transparent',
-            border: '1px solid var(--border-glow)',
-            color: 'var(--text-primary)',
-            fontSize: 14,
-            cursor: 'pointer',
-            transition: '0.3s'
-          }}>
+          <button style={{ padding: '8px 32px', borderRadius: 100, background: 'transparent', border: '1px solid var(--border-glow)', color: 'var(--text-primary)', fontSize: 14, cursor: 'pointer', transition: '0.3s' }}>
             已关注
           </button>
         </div>
       </div>
 
+      {/* 作品列表 */}
       <h2 style={{ fontSize: '2rem', fontFamily: 'Syne, sans-serif', fontWeight: 800, color: 'var(--text-primary)', marginBottom: 32 }}>
         TA 的作品
       </h2>
@@ -148,7 +125,10 @@ export default async function AuthorPage(props: { params: Promise<any> }) {
                 </div>
                 <div style={{ padding: 20 }}>
                   <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>{item.title}</h3>
-                  <p style={{ fontSize: 12, color: 'var(--text-dim)' }}>{item.category}</p>
+                  <div style={{ display: 'flex', gap: 12, fontSize: 13, color: 'var(--text-dim)' }}>
+                    <span>❤️ {item.likes_count || 0}</span>
+                    <span>⭐ {item.collects_count || 0}</span>
+                  </div>
                 </div>
               </div>
             </Link>
