@@ -4,15 +4,18 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { requireAdmin } from '@/lib/auth/require-admin';
 
-async function checkAdmin() {
-  const admin = await requireAdmin();
-  if (!admin.ok) throw new Error('无权操作');
-}
-
 export async function approvePortfolio(id: number) {
   try {
-    await checkAdmin();
+    const admin = await requireAdmin();
+    if (!admin.ok) throw new Error('无权操作');
     const supabase = await createClient();
+
+    // 查询该作品的发布者
+    const { data: portfolio } = await supabase.from('portfolios').select('user_id').eq('id', id).single();
+    if (portfolio?.user_id === admin.userId) {
+      return { success: false, error: '不能审核自己发布的作品' };
+    }
+
     const { error } = await supabase.from('portfolios').update({ status: 'approved', reject_reason: null }).eq('id', id);
     if (error) return { success: false, error: error.message };
     
@@ -27,8 +30,16 @@ export async function approvePortfolio(id: number) {
 
 export async function rejectPortfolio(id: number, reason: string) {
   try {
-    await checkAdmin();
+    const admin = await requireAdmin();
+    if (!admin.ok) throw new Error('无权操作');
     const supabase = await createClient();
+
+    // 查询该作品的发布者
+    const { data: portfolio } = await supabase.from('portfolios').select('user_id').eq('id', id).single();
+    if (portfolio?.user_id === admin.userId) {
+      return { success: false, error: '不能审核自己发布的作品' };
+    }
+
     const { error } = await supabase.from('portfolios').update({ status: 'rejected', reject_reason: reason }).eq('id', id);
     if (error) return { success: false, error: error.message };
     
@@ -43,8 +54,16 @@ export async function rejectPortfolio(id: number, reason: string) {
 
 export async function approveQuestion(id: number) {
   try {
-    await checkAdmin();
+    const admin = await requireAdmin();
+    if (!admin.ok) throw new Error('无权操作');
     const supabase = await createClient();
+
+    // 查询提问者
+    const { data: question } = await supabase.from('community_questions').select('user_id').eq('id', id).single();
+    if (question?.user_id === admin.userId) {
+      return { success: false, error: '不能审核自己发布的提问' };
+    }
+
     const { error } = await supabase.from('community_questions').update({ status: 'approved', reject_reason: null }).eq('id', id);
     if (error) return { success: false, error: error.message };
     
@@ -58,8 +77,16 @@ export async function approveQuestion(id: number) {
 
 export async function rejectQuestion(id: number, reason: string) {
   try {
-    await checkAdmin();
+    const admin = await requireAdmin();
+    if (!admin.ok) throw new Error('无权操作');
     const supabase = await createClient();
+
+    // 查询提问者
+    const { data: question } = await supabase.from('community_questions').select('user_id').eq('id', id).single();
+    if (question?.user_id === admin.userId) {
+      return { success: false, error: '不能审核自己发布的提问' };
+    }
+
     const { error } = await supabase.from('community_questions').update({ status: 'rejected', reject_reason: reason }).eq('id', id);
     if (error) return { success: false, error: error.message };
     
@@ -69,16 +96,4 @@ export async function rejectQuestion(id: number, reason: string) {
   } catch (err: any) {
     return { success: false, error: err.message };
   }
-}
-
-// ✅ 修复表单提交的类型报错：不返回任何值 (void)
-export async function approvePortfolioForm(formData: FormData) {
-  const id = Number(formData.get('id'));
-  await approvePortfolio(id);
-}
-
-export async function rejectPortfolioForm(formData: FormData) {
-  const id = Number(formData.get('id'));
-  const reason = String(formData.get('reason') || '不符合要求');
-  await rejectPortfolio(id, reason);
 }
