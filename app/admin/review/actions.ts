@@ -71,6 +71,14 @@ export async function rejectQuestion(id: number, reason: string) {
   }
 }
 
-// 兼容旧后台页面的命名
-export const approvePortfolioForm = approvePortfolio;
-export const rejectPortfolioForm = rejectPortfolio;
+// ✅ 专门给后台表单调用的适配器：完美兼容 FormData
+export async function approvePortfolioForm(formData: FormData) {
+  const id = Number(formData.get('id'));
+  return approvePortfolio(id);
+}
+
+export async function rejectPortfolioForm(formData: FormData) {
+  const id = Number(formData.get('id'));
+  const reason = String(formData.get('reason') || '不符合要求');
+  return rejectPortfolio(id, reason);
+}

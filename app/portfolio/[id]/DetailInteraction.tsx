@@ -2,97 +2,136 @@
 
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { useRouter } from 'next/navigation';
-import { formatRelativeTime } from '@/lib/format';
 
-export default function DetailInteraction({ 
-  portfolioId, 
-  initialInteractions, 
+export default function DetailInteraction({
+  portfolioId,
+  initialLikes,
+  initialDislikes,
+  initialCollects,
   initialComments,
-  currentUser 
-}: { 
-  portfolioId: number, 
-  initialInteractions: any[], 
-  initialComments: any[],
-  currentUser: any 
+  userInteracts,
+  currentUser,
+}: {
+  portfolioId: number;
+  initialLikes: number;
+  initialDislikes: number;
+  initialCollects: number;
+  initialComments: any[];
+  userInteracts: any[];
+  currentUser: any;
 }) {
   const supabase = createClient();
-  const router = useRouter();
   
-  const [comment, setComment] = useState('');
+  const [likes, setLikes] = useState(initialLikes);
+  const [dislikes, setDislikes] = useState(initialDislikes);
+  const [collects, setCollects] = useState(initialCollects);
   const [comments, setComments] = useState(initialComments);
-  const [submitting, setSubmitting] = useState(false);
+  const [commentText, setCommentText] = useState('');
+
+  const [interacts, setInteracts] = useState(() => {
+    const map = { liked: false, disliked: false, collected: false };
+    userInteracts.forEach((i) => {
+      if (i.type === 'like') map.liked = true;
+      if (i.type === 'dislike') map.disliked = true;
+      if (i.type === 'collect') map.collected = true;
+    });
+    return map;
+  });
+
+  const handleInteract = async (type: 'like' | 'dislike' | 'collect') => {
+    if (!currentUser) {
+      alert('请先登录再操作！');
+      return;
+    }
+
+    const stateKey = type === 'like' ? 'liked' : type === 'dislike' ? 'disliked' : 'collected';
+    const isActive = interacts[stateKey];
+
+    const newInteracts = { ...interacts, [stateKey]: !isActive };
+    if (type === 'like' && !isActive) newInteracts.disliked = false;
+    if (type === 'dislike' && !isActive) newInteracts.liked = false;
+    setInteracts(newInteracts);
+
+    if (type === 'like') setLikes(l => Math.max(0, l + (isActive ? -1 : 1)));
+    if (type === 'dislike') setDislikes(l => Math.max(0, l + (isActive ? -1 : 1)));
+    if (type === 'collect') setCollects(l => Math.max(0, l + (isActive ? -1 : 1)));
+
+    if (isActive) {
+      await supabase.from('portfolio_interactions').delete().eq('portfolio_id', portfolioId).eq('user_id', currentUser.id).eq('type', type);
+    } else {
+      await supabase.from('portfolio_interactions').insert({ portfolio_id: portfolioId, user_id: currentUser.id, type });
+      if (type === 'like') await supabase.from('portfolio_interactions').delete().eq('portfolio_id', portfolioId).eq('user_id', currentUser.id).eq('type', 'dislike');
+      if (type === 'dislike') await supabase.from('portfolio_interactions').delete().eq('portfolio_id', portfolioId).eq('user_id', currentUser.id).eq('type', 'like');
+    }
+  };
 
   const handleComment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentUser) return alert('请先登录');
-    if (!comment.trim()) return;
-    setSubmitting(true);
-    
-    const { error } = await supabase.from('portfolio_comments').insert({
+    if (!currentUser) {
+      alert('请先登录再评论！');
+      return;
+    }
+    if (!commentText.trim()) return;
+
+    const newComment = {
       portfolio_id: portfolioId,
       user_id: currentUser.id,
-      user_name: currentUser.email?.split('@')[0] || '用户', // 保留历史兼容
-      content: comment.trim()
-    });
+      user_name: currentUser.email?.split('@')[0] || '用户',
+      content: commentText.trim(),
+    };
 
+    const { data, error } = await supabase.from('portfolio_comments').insert(newComment).select().single();
+    
     if (error) {
       alert('评论失败：' + error.message);
-    } else {
-      setComment('');
-      router.refresh(); // ★ 刷新服务端数据，拉取带最新头像的评论
+      return;
     }
-    setSubmitting(false);
+
+    setComments([data, ...comments]);
+    setCommentText('');
   };
 
   return (
-    <div style={{ marginTop: '48px', borderTop: '1px solid var(--border-subtle)', paddingTop: '32px' }}>
-      <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '24px' }}>评论 ({comments.length})</h3>
+    <div className="ui-card" style={{ padding: 24 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-around', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 20, marginBottom: 20 }}>
+        <button onClick={() => handleInteract('like')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts.liked ? 'var(--cyan)' : 'var(--text-secondary)', fontSize: 15, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+          <span style={{ fontSize: 24 }}>{interacts.liked ? '❤️' : '🤍'}</span>
+          {likes}
+        </button>
+        <button onClick={() => handleInteract('dislike')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts.disliked ? 'var(--warning)' : 'var(--text-secondary)', fontSize: 15, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+          <span style={{ fontSize: 24 }}>👎</span>
+          {dislikes}
+        </button>
+        <button onClick={() => handleInteract('collect')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts.collected ? 'var(--warning)' : 'var(--text-secondary)', fontSize: 15, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+          <span style={{ fontSize: 24 }}>{interacts.collected ? '⭐' : '☆'}</span>
+          {collects}
+        </button>
+      </div>
 
-      {currentUser ? (
-        <form onSubmit={handleComment} style={{ display: 'flex', gap: '12px', marginBottom: '32px' }}>
-          <input 
-            value={comment}
-            onChange={e => setComment(e.target.value)}
-            placeholder="发一条友善的评论…"
-            style={{ flex: 1, padding: '12px 16px', borderRadius: '100px', border: '1px solid var(--border-subtle)', background: 'var(--surface-card)', color: 'var(--text-primary)', outline: 'none' }}
-          />
-          <button type="submit" disabled={submitting || !comment.trim()} style={{ padding: '0 24px', borderRadius: '100px', background: 'var(--cyan)', color: '#05070d', fontWeight: 'bold', border: 'none', cursor: submitting ? 'not-allowed' : 'pointer' }}>
-            发送
-          </button>
-        </form>
-      ) : (
-        <div style={{ padding: '24px', background: 'var(--surface-card)', borderRadius: '12px', textAlign: 'center', marginBottom: '32px', color: 'var(--text-secondary)' }}>
-          请登录后参与评论。
-        </div>
-      )}
+      <h4 style={{ fontSize: 15, fontWeight: 700, marginBottom: 16, color: 'var(--text-primary)' }}>评论 ({comments.length})</h4>
+      
+      <form onSubmit={handleComment} style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
+        <input 
+          value={commentText} 
+          onChange={e => setCommentText(e.target.value)} 
+          placeholder="写下你的评论..." 
+          style={{ flex: 1, padding: '10px 14px', borderRadius: 8, border: '1px solid var(--border-subtle)', background: 'var(--bg-void)', color: 'var(--text-primary)', fontSize: 13, outline: 'none' }}
+        />
+        <button type="submit" style={{ padding: '0 16px', borderRadius: 8, border: 'none', background: 'var(--cyan)', color: '#05070d', fontWeight: 700, cursor: 'pointer' }}>发送</button>
+      </form>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        {comments.map((c: any) => {
-          // ★ 核心修复：取联表查询的最新头像
-          const commenterName = c.profiles?.username || c.user_name || '匿名用户';
-          const commenterAvatar = c.profiles?.avatar_url;
-
-          return (
-            <div key={c.id} style={{ display: 'flex', gap: '12px' }}>
-              <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', overflow: 'hidden', display: 'grid', placeItems: 'center', color: '#fff', fontSize: '14px', fontWeight: 'bold', flexShrink: 0 }}>
-                {commenterAvatar ? (
-                  <img src={commenterAvatar} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                ) : (
-                  commenterName.charAt(0).toUpperCase()
-                )}
-              </div>
-              <div style={{ flex: 1, background: 'var(--surface-card)', padding: '16px', borderRadius: '12px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                  <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>{commenterName}</span>
-                  <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>{formatRelativeTime(c.created_at)}</span>
-                </div>
-                <p style={{ fontSize: '14px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.6 }}>{c.content}</p>
-              </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {comments.map(c => (
+          <div key={c.id} style={{ display: 'flex', gap: 12 }}>
+            <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--border-subtle)', display: 'grid', placeItems: 'center', color: 'var(--text-secondary)', fontSize: 12 }}>
+              {c.user_name?.charAt(0).toUpperCase()}
             </div>
-          );
-        })}
-        {comments.length === 0 && <p style={{ color: 'var(--text-dim)', fontSize: '13px' }}>还没有评论，来抢沙发吧。</p>}
+            <div>
+              <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 4 }}>{c.user_name}</div>
+              <div style={{ fontSize: 13, color: 'var(--text-primary)' }}>{c.content}</div>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

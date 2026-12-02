@@ -53,7 +53,6 @@ export default async function PortfolioDetailPage({ params }: { params: Promise<
 
         <div style={{ position: 'sticky', top: 100 }}>
           <div className="ui-card" style={{ padding: 24, textAlign: 'center', marginBottom: 24 }}>
-            {/* 详情页作者点击 */}
             <Link href={`/portfolio/author/${authorLink}`} style={{ textDecoration: 'none', display: 'block' }}>
               <div style={{ width: 80, height: 80, borderRadius: '50%', margin: '0 auto 16px', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', overflow: 'hidden', display: 'grid', placeItems: 'center', fontSize: 32, fontWeight: 'bold', color: '#fff' }}>
                 {authorAvatar ? (
@@ -70,11 +69,12 @@ export default async function PortfolioDetailPage({ params }: { params: Promise<
             )}
           </div>
 
+          {/* 👇 这里传的参数已经完全对齐 */}
           <DetailInteraction
             portfolioId={item.id}
-            initialLikes={item.likes_count}
-            initialDislikes={item.dislikes_count}
-            initialCollects={item.collects_count}
+            initialLikes={item.likes_count || 0}
+            initialDislikes={item.dislikes_count || 0}
+            initialCollects={item.collects_count || 0}
             initialComments={comments || []}
             userInteracts={userInteracts}
             currentUser={user}
