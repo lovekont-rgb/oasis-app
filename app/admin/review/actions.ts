@@ -71,14 +71,14 @@ export async function rejectQuestion(id: number, reason: string) {
   }
 }
 
-// ✅ 专门给后台表单调用的适配器：完美兼容 FormData
+// ✅ 修复表单提交的类型报错：不返回任何值 (void)
 export async function approvePortfolioForm(formData: FormData) {
   const id = Number(formData.get('id'));
-  return approvePortfolio(id);
+  await approvePortfolio(id);
 }
 
 export async function rejectPortfolioForm(formData: FormData) {
   const id = Number(formData.get('id'));
   const reason = String(formData.get('reason') || '不符合要求');
-  return rejectPortfolio(id, reason);
+  await rejectPortfolio(id, reason);
 }
