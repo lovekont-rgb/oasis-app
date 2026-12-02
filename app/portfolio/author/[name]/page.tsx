@@ -5,44 +5,67 @@ export const instant = false;
 
 export default async function AuthorPage(props: { params: Promise<{ name: string }> }) {
   const params = await props.params;
-  const authorName = decodeURIComponent(params.name || '');
+  const routeParam = decodeURIComponent(params.name || '');
   const supabase = await createClient();
 
-  let items: any[] = [];
+  // 1. 判断传进来的是不是一长串 UUID（比如 ba840ed2-cd00...）
+  const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(routeParam);
+
   let profile = null;
+  let items: any[] = [];
 
   try {
-    // 1. 尝试按名字查用户（用 maybeSingle 绝不报错）
-    const { data: p } = await supabase.from('profiles').select('*').eq('username', authorName).maybeSingle();
-    profile = p;
-
-    // 2. 查作品：如果有账号按ID查，没账号按名字查
-    if (profile) {
-      const { data } = await supabase.from('portfolios').select('*').eq('user_id', profile.id);
-      items = data || [];
+    // 2. 精准查询用户档案
+    if (isUUID) {
+      const { data } = await supabase.from('profiles').select('*').eq('id', routeParam).maybeSingle();
+      profile = data;
     } else {
-      const { data } = await supabase.from('portfolios').select('*').eq('author_name', authorName);
+      const { data } = await supabase.from('profiles').select('*').eq('username', routeParam).maybeSingle();
+      profile = data;
+    }
+
+    // 3. 查询作品
+    if (profile) {
+      // 查到了真实用户，按真实的 UUID 查作品
+      const { data } = await supabase
+        .from('portfolios')
+        .select('*')
+        .eq('user_id', profile.id)
+        .order('created_at', { ascending: false });
       items = data || [];
+    } 
+    
+    // 如果没查到用户，或者按 ID 没查出作品，试着按传入的文字/ID 当作者名查一次兜底
+    if (items.length === 0) {
+      const { data } = await supabase
+        .from('portfolios')
+        .select('*')
+        .eq('author_name', routeParam)
+        .order('created_at', { ascending: false });
+      if (data) items = data;
     }
   } catch (err) {
-    // 即使查库报错，也强行走到渲染，绝不白屏
+    console.error('查询作者信息失败:', err);
   }
 
-  const displayName = profile?.username || authorName || '匿名创作者';
+  // 4. 确定最终展示的内容
+  // 如果查到了用户，就显示用户的真实用户名；否则显示传进来的参数
+  const displayName = profile?.username || (isUUID ? '匿名创作者' : routeParam) || '匿名创作者';
   const displayBio = profile?.bio || '热爱AIGC';
   const displayAvatar = profile?.avatar_url || null;
+  
+  // 计算获赞数
   const totalLikes = items.reduce((sum, item) => sum + (item.likes_count || 0), 0);
 
   return (
     <main className="page-container" style={{ paddingTop: 120, paddingBottom: 80 }}>
       
-      {/* 顶部标签 */}
       <div className="ui-badge" style={{ marginBottom: 24 }}>
         <span className="ui-badge-dot" />
         AUTHOR PROFILE
       </div>
 
-      {/* 个人名片（100% 复刻截图） */}
+      {/* 个人名片（高度还原设计图） */}
       <div 
         className="ui-card" 
         style={{ 
