@@ -4,10 +4,13 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { updateUserRole, toggleUserMute, toggleUserBan } from './actions';
 
-export default function UsersClient({ initialUsers, currentUserEmail }: { initialUsers: any[], currentUserEmail: string }) {
+export default function UsersClient(props: { initialUsers: any[], currentAdminEmail?: string, currentUserEmail?: string }) {
   const router = useRouter();
-  const [users, setUsers] = useState(initialUsers);
+  const [users] = useState(props.initialUsers);
   const [loading, setLoading] = useState<string | null>(null);
+  
+  // 兼容可能传进来的不同变量名
+  const myEmail = props.currentUserEmail || props.currentAdminEmail || '';
 
   const handleAction = async (id: string, actionFn: () => Promise<{ success: boolean; error?: string }>) => {
     setLoading(id);
@@ -15,9 +18,9 @@ export default function UsersClient({ initialUsers, currentUserEmail }: { initia
     setLoading(null);
     
     if (res.success) {
-      router.refresh(); // 成功后刷新数据
+      router.refresh();
     } else {
-      alert(res.error); // 拦截失败时提示（如：不能操作同级管理员）
+      alert(res.error);
     }
   };
 
@@ -34,7 +37,7 @@ export default function UsersClient({ initialUsers, currentUserEmail }: { initia
         </thead>
         <tbody>
           {users.map((u) => {
-            const isSelf = u.email === currentUserEmail;
+            const isSelf = u.email === myEmail;
             const isAdminTarget = u.role === 'admin';
 
             return (
@@ -56,17 +59,15 @@ export default function UsersClient({ initialUsers, currentUserEmail }: { initia
                   {u.is_banned ? '已封禁' : u.is_muted ? '已禁言' : '正常'}
                 </td>
                 <td style={{ padding: '16px', display: 'flex', gap: 8 }}>
-                  {/* 降级按钮：只有是 admin 且不是自己时显示 */}
                   {isAdminTarget && !isSelf && (
                     <button 
                       disabled={loading === u.id}
                       onClick={() => handleAction(u.id, () => updateUserRole(u.id, 'user'))}
                       style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--border-subtle)', background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: 12 }}
                     >
-                      降级为普通用户
+                      降级
                     </button>
                   )}
-                  {/* 升级按钮 */}
                   {u.role === 'user' && (
                     <button 
                       disabled={loading === u.id}
@@ -77,25 +78,23 @@ export default function UsersClient({ initialUsers, currentUserEmail }: { initia
                     </button>
                   )}
                   
-                  {/* 禁言/解禁 */}
                   {u.role !== 'owner' && !isSelf && (
                     <button 
                       disabled={loading === u.id}
                       onClick={() => handleAction(u.id, () => toggleUserMute(u.id, !u.is_muted))}
                       style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--border-subtle)', background: 'transparent', color: u.is_muted ? 'var(--green)' : 'var(--warning)', cursor: 'pointer', fontSize: 12 }}
                     >
-                      {u.is_muted ? '解除禁言' : '禁言'}
+                      {u.is_muted ? '解禁言' : '禁言'}
                     </button>
                   )}
 
-                  {/* 封禁/解封 */}
                   {u.role !== 'owner' && !isSelf && (
                     <button 
                       disabled={loading === u.id}
                       onClick={() => handleAction(u.id, () => toggleUserBan(u.id, !u.is_banned))}
                       style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--border-subtle)', background: 'transparent', color: u.is_banned ? 'var(--green)' : 'var(--danger)', cursor: 'pointer', fontSize: 12 }}
                     >
-                      {u.is_banned ? '解除封禁' : '封禁'}
+                      {u.is_banned ? '解封' : '封禁'}
                     </button>
                   )}
                 </td>
