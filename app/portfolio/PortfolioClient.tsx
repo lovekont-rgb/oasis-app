@@ -51,7 +51,7 @@ export default function PortfolioClient({
 
   const handleInteract = async (e: React.MouseEvent, id: number, type: 'like' | 'dislike' | 'collect') => {
     e.preventDefault();
-    e.stopPropagation(); // 防止触发外层卡片跳转
+    e.stopPropagation();
     if (!currentUser) {
       alert('请先登录再操作！');
       return;
@@ -128,60 +128,64 @@ export default function PortfolioClient({
         </div>
       ) : (
         <div className="ui-grid-3">
-          {filtered.map((item) => (
-            <div 
-              key={item.id} 
-              className="ui-card" 
-              onClick={() => router.push(`/portfolio/${item.id}`)} 
-              style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '100%', cursor: 'pointer' }}
-            >
-              <div style={{ position: 'relative', paddingTop: '65%', background: 'var(--bg-void)' }}>
-                <img src={item.cover_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'} alt={item.title} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-              </div>
+          {filtered.map((item) => {
+            // 🔥 核心：不管有没有 user_id 还是 author_name，绝对不返回 undefined
+            const targetAuthor = item.user_id || item.author_name || String(item.id);
+            
+            return (
+              <div 
+                key={item.id} 
+                className="ui-card" 
+                onClick={() => router.push(`/portfolio/${item.id}`)} 
+                style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '100%', cursor: 'pointer' }}
+              >
+                <div style={{ position: 'relative', paddingTop: '65%', background: 'var(--bg-void)' }}>
+                  <img src={item.cover_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'} alt={item.title} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+                </div>
 
-              <div style={{ padding: '20px 20px 16px 20px', display: 'flex', flexDirection: 'column', flex: 1 }}>
-                <h3 style={{ fontSize: 18, fontFamily: 'Syne, sans-serif', fontWeight: 700, marginBottom: 8, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {item.title}
-                </h3>
-                <p style={{ fontSize: 13, color: 'var(--text-dim)', marginBottom: 16 }}>
-                  {item.category}
-                </p>
-                
-                <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--border-subtle)', paddingTop: 16 }}>
+                <div style={{ padding: '20px 20px 16px 20px', display: 'flex', flexDirection: 'column', flex: 1 }}>
+                  <h3 style={{ fontSize: 18, fontFamily: 'Syne, sans-serif', fontWeight: 700, marginBottom: 8, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {item.title}
+                  </h3>
+                  <p style={{ fontSize: 13, color: 'var(--text-dim)', marginBottom: 16 }}>
+                    {item.category}
+                  </p>
                   
-                  {/* ✅ 使用原生 Link 包裹，点击绝对生效 */}
-                  <Link 
-                    href={`/portfolio/author/${encodeURIComponent(item.user_id || item.author_name)}`}
-                    onClick={(e) => e.stopPropagation()} // 阻止冒泡到卡片
-                    style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}
-                  >
-                    <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', overflow: 'hidden', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 'bold', color: '#fff' }}>
-                      {item.author_avatar ? (
-                        <img src={item.author_avatar} alt={item.author_name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                      ) : (
-                        item.author_name?.charAt(0).toUpperCase() || 'U'
-                      )}
-                    </div>
-                    <span style={{ fontSize: 13, color: 'var(--text-secondary)', transition: '0.2s' }} onMouseEnter={e => (e.target as HTMLElement).style.color = 'var(--cyan)'} onMouseLeave={e => (e.target as HTMLElement).style.color = 'var(--text-secondary)'}>
-                      {item.author_name}
-                    </span>
-                  </Link>
+                  <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--border-subtle)', paddingTop: 16 }}>
+                    
+                    <Link 
+                      href={`/portfolio/author/${encodeURIComponent(targetAuthor)}`}
+                      onClick={(e) => e.stopPropagation()}
+                      style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', cursor: 'pointer' }}
+                    >
+                      <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', overflow: 'hidden', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 'bold', color: '#fff' }}>
+                        {item.author_avatar ? (
+                          <img src={item.author_avatar} alt={item.author_name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        ) : (
+                          item.author_name?.charAt(0).toUpperCase() || 'U'
+                        )}
+                      </div>
+                      <span style={{ fontSize: 13, color: 'var(--text-secondary)', transition: '0.2s' }} onMouseEnter={e => (e.target as HTMLElement).style.color = 'var(--cyan)'} onMouseLeave={e => (e.target as HTMLElement).style.color = 'var(--text-secondary)'}>
+                        {item.author_name || '匿名'}
+                      </span>
+                    </Link>
 
-                  <div style={{ display: 'flex', gap: 16, fontSize: 13, color: 'var(--text-dim)' }}>
-                    <button onClick={(e) => handleInteract(e, item.id, 'like')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts[item.id]?.liked ? 'var(--cyan)' : 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 4, transition: '0.2s' }}>
-                      {interacts[item.id]?.liked ? '❤️' : '🤍'} {item.likes_count || 0}
-                    </button>
-                    <button onClick={(e) => handleInteract(e, item.id, 'dislike')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts[item.id]?.disliked ? 'var(--warning)' : 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 4, transition: '0.2s' }}>
-                      👎 {item.dislikes_count || 0}
-                    </button>
-                    <button onClick={(e) => handleInteract(e, item.id, 'collect')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts[item.id]?.collected ? 'var(--warning)' : 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 4, transition: '0.2s' }}>
-                      {interacts[item.id]?.collected ? '⭐' : '☆'}
-                    </button>
+                    <div style={{ display: 'flex', gap: 16, fontSize: 13, color: 'var(--text-dim)' }}>
+                      <button onClick={(e) => handleInteract(e, item.id, 'like')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts[item.id]?.liked ? 'var(--cyan)' : 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 4, transition: '0.2s' }}>
+                        {interacts[item.id]?.liked ? '❤️' : '🤍'} {item.likes_count || 0}
+                      </button>
+                      <button onClick={(e) => handleInteract(e, item.id, 'dislike')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts[item.id]?.disliked ? 'var(--warning)' : 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 4, transition: '0.2s' }}>
+                        👎 {item.dislikes_count || 0}
+                      </button>
+                      <button onClick={(e) => handleInteract(e, item.id, 'collect')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: interacts[item.id]?.collected ? 'var(--warning)' : 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 4, transition: '0.2s' }}>
+                        {interacts[item.id]?.collected ? '⭐' : '☆'}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

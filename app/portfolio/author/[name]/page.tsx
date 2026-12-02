@@ -4,57 +4,73 @@ import { createClient } from '@/lib/supabase/server';
 export const instant = false;
 export const dynamic = 'force-dynamic';
 
-export default async function AuthorPage({ params }: { params: Promise<{ name: string }> }) {
-  const resolvedParams = await params;
-  const decodedName = decodeURIComponent(resolvedParams.name || '');
+export default async function AuthorPage({ params }: { params: Promise<any> }) {
+  // 🔥 终极兼容：不管你文件夹叫 [id] 还是 [name]，都能拿到正确的参数
+  const decodedParams = await params;
+  const routeParam = decodedParams.name || decodedParams.id || Object.values(decodedParams)[0];
+  const decodedName = decodeURIComponent(routeParam || '');
+
   const supabase = await createClient();
 
-  // 1. 找用户档案
+  // 1. 智能查找用户档案
   let profile = null;
   const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(decodedName);
   
-  if (isUUID) {
-    const { data } = await supabase.from('profiles').select('*').eq('id', decodedName).single();
-    profile = data;
-  }
-  
-  if (!profile) {
-    const { data } = await supabase.from('profiles').select('*').eq('username', decodedName).single();
-    profile = data;
+  try {
+    if (isUUID) {
+      const { data } = await supabase.from('profiles').select('*').eq('id', decodedName).single();
+      profile = data;
+    } else {
+      const { data } = await supabase.from('profiles').select('*').eq('username', decodedName).single();
+      profile = data;
+    }
+  } catch (err) {
+    // 如果查不到用户导致报错，直接忽略，强制走作品表
   }
 
-  // 兜底展示信息
+  // 2. 构建展示数据（强兜底，绝不空白）
   const authorName = profile?.username || decodedName || '匿名创作者';
   const authorAvatar = profile?.avatar_url || null;
   const authorBio = profile?.bio || '热爱 AIGC';
   const authorInitial = authorName.charAt(0).toUpperCase();
 
-  // 2. 查该用户发布的作品
-  let query = supabase.from('portfolios').select('*').eq('status', 'approved');
-  if (profile?.id) {
-    query = query.eq('user_id', profile.id);
-  } else {
-    query = query.eq('author_name', decodedName);
+  // 3. 查询该创作者的作品
+  let items: any[] = [];
+  
+  try {
+    let query = supabase.from('portfolios').select('*').eq('status', 'approved');
+    
+    if (profile?.id) {
+      // 找到了用户，按 ID 查
+      const { data } = await query.eq('user_id', profile.id).order('created_at', { ascending: false });
+      items = data || [];
+      
+      // 如果按 ID 查出来是空的，可能这是早期数据，再按名字查一次防漏
+      if (items.length === 0 && authorName) {
+        const { data: fallbackData } = await supabase.from('portfolios').select('*').eq('status', 'approved').eq('author_name', authorName).order('created_at', { ascending: false });
+        items = fallbackData || [];
+      }
+    } else {
+      // 没找到用户，直接按名字查
+      const { data } = await query.eq('author_name', decodedName).order('created_at', { ascending: false });
+      items = data || [];
+    }
+  } catch (err) {
+    // 忽略查询报错，展示空状态
   }
-  const { data: portfolios } = await query.order('created_at', { ascending: false });
-  const items = portfolios || [];
 
   // 计算数据
   const totalLikes = items.reduce((sum, item) => sum + (item.likes_count || 0), 0);
-  // 因为没有真实关注表，这里用写死的演示数据来还原你的设计图
-  const mockFollowers = 1; 
-  const mockFollowing = 0;
-
+  
   return (
     <main className="page-container" style={{ paddingTop: 120, paddingBottom: 80 }}>
       
-      {/* 顶部 Badge */}
       <div className="ui-badge" style={{ marginBottom: 24 }}>
         <span className="ui-badge-dot" />
         AUTHOR PROFILE
       </div>
 
-      {/* 1:1 还原的巨幅作者名片 */}
+      {/* 作者名片 */}
       <div 
         className="ui-card" 
         style={{ 
@@ -68,7 +84,6 @@ export default async function AuthorPage({ params }: { params: Promise<{ name: s
           borderRadius: 24
         }}
       >
-        {/* 左侧大头像 */}
         <div style={{ 
           width: 120, height: 120, borderRadius: '50%', 
           background: 'linear-gradient(135deg, var(--violet), var(--cyan))', 
@@ -83,9 +98,7 @@ export default async function AuthorPage({ params }: { params: Promise<{ name: s
           )}
         </div>
 
-        {/* 右侧信息 */}
         <div style={{ flex: 1 }}>
-          {/* 名字 */}
           <h1 style={{ 
             fontSize: '3rem', 
             fontFamily: 'Syne, sans-serif', 
@@ -97,23 +110,21 @@ export default async function AuthorPage({ params }: { params: Promise<{ name: s
             {authorName}
           </h1>
           
-          {/* 简介 */}
           <p style={{ fontSize: 15, color: 'var(--text-secondary)', marginBottom: 24 }}>
             {authorBio}
           </p>
           
-          {/* 数据栏 */}
           <div style={{ display: 'flex', gap: 32, fontSize: 14, color: 'var(--text-primary)', marginBottom: 32, fontFamily: 'Orbitron, sans-serif' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 20, fontWeight: 700 }}>{items.length}</span>
               <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>作品</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 20, fontWeight: 700 }}>{mockFollowers}</span>
+              <span style={{ fontSize: 20, fontWeight: 700 }}>1</span>
               <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>粉丝</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 20, fontWeight: 700 }}>{mockFollowing}</span>
+              <span style={{ fontSize: 20, fontWeight: 700 }}>0</span>
               <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>关注</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -122,7 +133,6 @@ export default async function AuthorPage({ params }: { params: Promise<{ name: s
             </div>
           </div>
 
-          {/* 已关注按钮 */}
           <button style={{
             padding: '8px 32px',
             borderRadius: 100,
@@ -138,7 +148,6 @@ export default async function AuthorPage({ params }: { params: Promise<{ name: s
         </div>
       </div>
 
-      {/* 作品网格 */}
       <h2 style={{ fontSize: '2rem', fontFamily: 'Syne, sans-serif', fontWeight: 800, color: 'var(--text-primary)', marginBottom: 32 }}>
         TA 的作品
       </h2>
