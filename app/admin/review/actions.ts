@@ -17,6 +17,7 @@ export async function approvePortfolio(id: number) {
     if (error) return { success: false, error: error.message };
     
     revalidatePath('/admin/review');
+    revalidatePath('/admin/portfolio');
     revalidatePath('/portfolio');
     return { success: true };
   } catch (err: any) {
@@ -32,6 +33,7 @@ export async function rejectPortfolio(id: number, reason: string) {
     if (error) return { success: false, error: error.message };
     
     revalidatePath('/admin/review');
+    revalidatePath('/admin/portfolio');
     revalidatePath('/dashboard/portfolio');
     return { success: true };
   } catch (err: any) {
@@ -68,3 +70,7 @@ export async function rejectQuestion(id: number, reason: string) {
     return { success: false, error: err.message };
   }
 }
+
+// 兼容旧后台页面的命名
+export const approvePortfolioForm = approvePortfolio;
+export const rejectPortfolioForm = rejectPortfolio;

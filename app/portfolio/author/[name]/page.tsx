@@ -1,31 +1,26 @@
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 
-// ✅ 修复：删除了 export const dynamic = 'force-dynamic';，只保留 instant = false 即可
 export const instant = false;
 
-export default async function AuthorPage({ params }: { params: Promise<any> }) {
-  // 🔥 终极兼容：不管你文件夹叫 [id] 还是 [name]，都能拿到正确的参数
-  const decodedParams = await params;
-  const routeParam = decodedParams.name || decodedParams.id || Object.values(decodedParams)[0];
+export default async function AuthorPage(props: { params: Promise<any> }) {
+  const params = await props.params;
+  // 兼容文件夹叫 [name] 或者 [id] 的情况
+  const routeParam = params.name || params.id || Object.values(params)[0];
   const decodedName = decodeURIComponent(routeParam || '');
 
   const supabase = await createClient();
 
-  // 1. 智能查找用户档案
+  // 1. 查用户（使用 maybeSingle，找不到时返回 null 而不是抛错）
   let profile = null;
   const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(decodedName);
   
-  try {
-    if (isUUID) {
-      const { data } = await supabase.from('profiles').select('*').eq('id', decodedName).single();
-      profile = data;
-    } else {
-      const { data } = await supabase.from('profiles').select('*').eq('username', decodedName).single();
-      profile = data;
-    }
-  } catch (err) {
-    // 如果查不到用户导致报错，直接忽略，强制走作品表
+  if (isUUID) {
+    const { data } = await supabase.from('profiles').select('*').eq('id', decodedName).maybeSingle();
+    profile = data;
+  } else {
+    const { data } = await supabase.from('profiles').select('*').eq('username', decodedName).maybeSingle();
+    profile = data;
   }
 
   // 2. 构建展示数据（强兜底，绝不空白）
@@ -34,37 +29,24 @@ export default async function AuthorPage({ params }: { params: Promise<any> }) {
   const authorBio = profile?.bio || '热爱 AIGC';
   const authorInitial = authorName.charAt(0).toUpperCase();
 
-  // 3. 查询该创作者的作品
+  // 3. 查询作品
   let items: any[] = [];
   
-  try {
-    let query = supabase.from('portfolios').select('*').eq('status', 'approved');
-    
-    if (profile?.id) {
-      // 找到了用户，按 ID 查
-      const { data } = await query.eq('user_id', profile.id).order('created_at', { ascending: false });
-      items = data || [];
-      
-      // 如果按 ID 查出来是空的，可能这是早期数据，再按名字查一次防漏
-      if (items.length === 0 && authorName) {
-        const { data: fallbackData } = await supabase.from('portfolios').select('*').eq('status', 'approved').eq('author_name', authorName).order('created_at', { ascending: false });
-        items = fallbackData || [];
-      }
-    } else {
-      // 没找到用户，直接按名字查
-      const { data } = await query.eq('author_name', decodedName).order('created_at', { ascending: false });
-      items = data || [];
-    }
-  } catch (err) {
-    // 忽略查询报错，展示空状态
+  if (profile?.id) {
+    const { data } = await supabase.from('portfolios').select('*').eq('user_id', profile.id).eq('status', 'approved').order('created_at', { ascending: false });
+    items = data || [];
+  } 
+  
+  // 如果按 ID 查不到，或者没有档案，尝试用名字兜底查一次
+  if (items.length === 0 && decodedName) {
+    const { data } = await supabase.from('portfolios').select('*').eq('author_name', decodedName).eq('status', 'approved').order('created_at', { ascending: false });
+    if (data) items = data;
   }
 
-  // 计算数据
   const totalLikes = items.reduce((sum, item) => sum + (item.likes_count || 0), 0);
   
   return (
     <main className="page-container" style={{ paddingTop: 120, paddingBottom: 80 }}>
-      
       <div className="ui-badge" style={{ marginBottom: 24 }}>
         <span className="ui-badge-dot" />
         AUTHOR PROFILE
