@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 
+// ✅ 修复：删除了 export const dynamic = 'force-dynamic';，只保留 instant = false 即可
 export const instant = false;
-export const dynamic = 'force-dynamic';
 
 export default async function AuthorPage({ params }: { params: Promise<any> }) {
   // 🔥 终极兼容：不管你文件夹叫 [id] 还是 [name]，都能拿到正确的参数
