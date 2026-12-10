@@ -17,5 +17,6 @@
 .cardFooter { display: flex; gap: 8px; align-items: center; }
 .actionBtn { flex: 1; padding: 8px; background: rgba(0, 212, 255, 0.1); color: var(--cyan); border: 1px solid rgba(0, 212, 255, 0.2); border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; }
 .copied { background: var(--cyan); color: #05070d; }
+.likes { color: var(--text-dim); font-size: 12px; white-space: nowrap; }
 @media (max-width: 1024px) { .masonryGrid { column-count: 2; } .sidebar { display: none; } }
 @media (max-width: 768px) { .masonryGrid { column-count: 1; } }
