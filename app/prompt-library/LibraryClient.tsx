@@ -36,8 +36,9 @@ export default function LibraryClient({
     return map
   })
 
+  // 核心修改点：如果选中的是“全部（精选推荐）”，只显示 likes > 5000 的
   const filteredPrompts = initialPrompts.filter((p) => {
-    if (activeCat === 'all') return true
+    if (activeCat === 'all') return p.likes > 5000
     return p.category_id === activeCat
   })
 
