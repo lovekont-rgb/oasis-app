@@ -7,6 +7,7 @@ export interface PromptLibraryItem {
   image_url: string | null
   tags: string[] | null
   likes: number
+  collects: number
   category_id: number | null
 }
 
