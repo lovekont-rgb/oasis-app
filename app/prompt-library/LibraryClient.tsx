@@ -71,19 +71,21 @@ export default function LibraryClient({
     )
   }
 
-  // 智能匹配图标
+  // 智能匹配图标（根据你截图里的分类写死的）
   const getIcon = (name: string) => {
-    if (name.includes('画图') || name.includes('图片')) return '🎨'
-    if (name.includes('文案') || name.includes('写作')) return '✍️'
-    if (name.includes('科研') || name.includes('学术')) return '🔬'
-    if (name.includes('代码') || name.includes('开发')) return '💻'
-    if (name.includes('娱乐') || name.includes('休闲')) return '🎮'
-    if (name.includes('语言') || name.includes('学习')) return '🌍'
-    if (name.includes('学业') || name.includes('辅导')) return '🎓'
+    if (name.includes('画图')) return '🖼️'
+    if (name.includes('文案')) return '📝'
+    if (name.includes('科研')) return '🔬'
+    if (name.includes('代码')) return '💻'
+    if (name.includes('休闲')) return '🎮'
+    if (name.includes('语言')) return '🌍'
+    if (name.includes('学业')) return '📚'
+    if (name.includes('教师')) return '🎓'
+    if (name.includes('Office')) return '📊'
+    if (name.includes('礼物')) return '🎁'
     return '📁'
   }
 
-  const validCategoryIds = new Set(initialPrompts.map((p) => p.category_id))
   const roots = categories.filter((c) => !c.parent_id)
 
   return (
@@ -101,9 +103,7 @@ export default function LibraryClient({
           </li>
 
           {roots.map((root) => {
-            // 只显示有数据的子分类
-            const children = categories.filter((c) => c.parent_id === root.id && validCategoryIds.has(c.id))
-            if (children.length === 0) return null
+            const children = categories.filter((c) => c.parent_id === root.id)
             const isExpanded = expandedCats.includes(root.id)
 
             return (
@@ -166,7 +166,7 @@ export default function LibraryClient({
                 <div className={styles.cardContent}>
                   <div className={styles.cardTags}>
                     <span className={styles.mainTag}>
-                      {getIcon(prompt.tags?.[0] || '')} {prompt.tags?.[0] || '提示词'}
+                      {prompt.tags?.[0] || '提示词'}
                     </span>
                     {prompt.category && <span className={styles.subTag}>{prompt.category}</span>}
                   </div>
