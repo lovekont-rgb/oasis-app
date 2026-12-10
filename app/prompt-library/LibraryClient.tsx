@@ -109,7 +109,7 @@ export default function LibraryClient({
         </ul>
       </aside>
 
-      <div style={{ flex: 1 }}>
+      <div style={{ flex: 1, minWidth: 0, width: '100%' }}>
         <div className={styles.masonryGrid}>
           {filteredPrompts.map((prompt) => (
             <div key={prompt.id} className={styles.card}>
