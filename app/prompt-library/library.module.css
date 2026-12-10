@@ -1,6 +1,33 @@
 .layoutContainer { display: flex; gap: 32px; align-items: flex-start; margin-top: 20px; }
-.sidebar { width: 240px; flex-shrink: 0; background: var(--surface-card); border: 1px solid var(--border-subtle); border-radius: 16px; padding: 24px 0; position: sticky; top: 100px; max-height: calc(100vh - 120px); overflow-y: auto; }
-.menuItem { padding: 10px 16px; cursor: pointer; color: var(--text-secondary); font-size: 15px; border-left: 3px solid transparent; }
+.sidebar { 
+  width: 240px; 
+  flex-shrink: 0; 
+  background: var(--surface-card); 
+  border: 1px solid var(--border-subtle); 
+  border-radius: 16px; 
+  padding: 24px 0; 
+  position: sticky; 
+  top: 100px; 
+  max-height: calc(100vh - 120px); 
+  overflow-y: auto; 
+  scrollbar-width: thin; 
+  scrollbar-color: var(--border-subtle) transparent; 
+}
+
+/* 针对 Chrome/Safari/Edge 的滚动条美化 */
+.sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+.sidebar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 4px;
+}
+.sidebar::-webkit-scrollbar-thumb:hover {
+  background: var(--cyan);
+}.menuItem { padding: 10px 16px; cursor: pointer; color: var(--text-secondary); font-size: 15px; border-left: 3px solid transparent; }
 .menuItem:hover { background: rgba(255,255,255,0.02); color: var(--text-primary); }
 .menuItemActive { background: rgba(0, 212, 255, 0.1); color: var(--cyan); font-weight: bold; border-left-color: var(--cyan); }
 .masonryGrid { column-count: 3; column-gap: 20px; }
