@@ -36,10 +36,11 @@ export default function LibraryClient({
     return map
   })
 
-  // 核心修改点：如果选中的是“全部（精选推荐）”，只显示 likes > 5000 的
+  // 【核心修复】：如果分类 ID 匹配不上，就直接用分类名字匹配！
   const filteredPrompts = initialPrompts.filter((p) => {
     if (activeCat === 'all') return p.likes > 5000
-    return p.category_id === activeCat
+    const activeCatName = categories.find(c => c.id === activeCat)?.name
+    return p.category_id === activeCat || p.category === activeCatName
   })
 
   const handleCopy = async (id: number, content: string) => {
@@ -72,7 +73,6 @@ export default function LibraryClient({
     )
   }
 
-  // 智能匹配图标
   const getIcon = (name: string) => {
     if (name.includes('画图') || name.includes('图片')) return '🎨'
     if (name.includes('文案') || name.includes('写作')) return '✍️'
@@ -87,8 +87,7 @@ export default function LibraryClient({
     return '📁'
   }
 
-  // 过滤空分类
-  const validCategoryIds = new Set(initialPrompts.map((p) => p.category_id))
+  // 【放宽限制】：只要有子分类，就显示父类，哪怕因为数据问题暂时没关联上
   const roots = categories.filter((c) => !c.parent_id)
 
   return (
@@ -106,7 +105,7 @@ export default function LibraryClient({
           </li>
 
           {roots.map((root) => {
-            const children = categories.filter((c) => c.parent_id === root.id && validCategoryIds.has(c.id))
+            const children = categories.filter((c) => c.parent_id === root.id)
             if (children.length === 0) return null
             const isExpanded = expandedCats.includes(root.id)
 
@@ -117,14 +116,7 @@ export default function LibraryClient({
                     <span>{getIcon(root.name)}</span>
                     {root.name}
                   </span>
-                  <span style={{ 
-                    fontSize: '12px', 
-                    color: 'var(--cyan)', 
-                    transition: 'transform 0.3s ease',
-                    transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)'
-                  }}>
-                    ▶
-                  </span>
+                  <span style={{ fontSize: '12px', color: 'var(--cyan)', transition: 'transform 0.3s ease', transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)' }}>▶</span>
                 </div>
                 
                 {isExpanded && (
@@ -157,16 +149,13 @@ export default function LibraryClient({
                     <img src={prompt.image_url} alt={prompt.title} className={styles.cardImage} />
                   </div>
                 )}
-
                 <div className={styles.cardContent}>
                   <div className={styles.cardTags}>
                     <span className={styles.mainTag}>{prompt.tags?.[0] || '提示词'}</span>
                     {prompt.category && <span className={styles.subTag}>{prompt.category}</span>}
                   </div>
-
                   <h3 className={styles.cardTitle}>{prompt.title}</h3>
                   <p className={styles.cardDesc}>{prompt.content}</p>
-
                   <div className={styles.cardFooter}>
                     <button onClick={() => handleCopy(prompt.id, prompt.content)} className={`${styles.actionBtn} ${copiedId === prompt.id ? styles.copied : ''}`}>
                       {copiedId === prompt.id ? '已复制 ✓' : '复制提示词'}
