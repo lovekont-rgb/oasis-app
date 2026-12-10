@@ -17,6 +17,7 @@ export default function LibraryClient({
   userId: string | null
 }) {
   const [activeCat, setActiveCat] = useState<number | 'all'>('all')
+  const [expandedCats, setExpandedCats] = useState<number[]>([])
   const [copiedId, setCopiedId] = useState<number | null>(null)
   
   const [userActions, setUserActions] = useState<{ [key: number]: { liked: boolean, collected: boolean } }>(() => {
@@ -64,9 +65,26 @@ export default function LibraryClient({
     await toggleInteraction(id, type)
   }
 
-  // 过滤掉没有任何提示词的分类
+  const toggleExpand = (id: number) => {
+    setExpandedCats((prev) =>
+      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
+    )
+  }
+
+  // 智能匹配图标
+  const getIcon = (name: string) => {
+    if (name.includes('画图') || name.includes('图片')) return '🎨'
+    if (name.includes('文案') || name.includes('写作')) return '✍️'
+    if (name.includes('科研') || name.includes('学术')) return '🔬'
+    if (name.includes('代码') || name.includes('开发')) return '💻'
+    if (name.includes('娱乐') || name.includes('休闲')) return '🎮'
+    if (name.includes('语言') || name.includes('学习')) return '🌍'
+    if (name.includes('学业') || name.includes('辅导')) return '🎓'
+    return '📁'
+  }
+
   const validCategoryIds = new Set(initialPrompts.map((p) => p.category_id))
-  const displayCategories = categories.filter(c => validCategoryIds.has(c.id))
+  const roots = categories.filter((c) => !c.parent_id)
 
   return (
     <div className={styles.layoutContainer}>
@@ -82,17 +100,52 @@ export default function LibraryClient({
             </div>
           </li>
 
-          {/* 直接平铺渲染大分类 */}
-          {displayCategories.map((cat) => (
-            <li key={cat.id} style={{ marginBottom: '8px' }}>
-              <div
-                onClick={() => setActiveCat(cat.id)}
-                className={`${styles.menuItem} ${activeCat === cat.id ? styles.menuItemActive : ''}`}
-              >
-                <span>📁 {cat.name}</span>
-              </div>
-            </li>
-          ))}
+          {roots.map((root) => {
+            // 只显示有数据的子分类
+            const children = categories.filter((c) => c.parent_id === root.id && validCategoryIds.has(c.id))
+            if (children.length === 0) return null
+            const isExpanded = expandedCats.includes(root.id)
+
+            return (
+              <li key={root.id} style={{ marginBottom: '8px' }}>
+                <div 
+                  onClick={() => toggleExpand(root.id)} 
+                  className={styles.menuItem} 
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span>{getIcon(root.name)}</span>
+                    {root.name}
+                  </span>
+                  {/* 青色发光箭头 */}
+                  <span style={{ 
+                    fontSize: '12px', 
+                    color: 'var(--cyan)', 
+                    transition: 'transform 0.3s ease',
+                    transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)'
+                  }}>
+                    ▶
+                  </span>
+                </div>
+                
+                {isExpanded && (
+                  <ul style={{ listStyle: 'none', padding: '0 0 0 32px', marginTop: '4px' }}>
+                    {children.map((child) => (
+                      <li key={child.id}>
+                        <div 
+                          onClick={() => setActiveCat(child.id)} 
+                          className={`${styles.menuItem} ${activeCat === child.id ? styles.menuItemActive : ''}`} 
+                          style={{ fontSize: '13px', padding: '8px 12px' }}
+                        >
+                          {child.name}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            )
+          })}
         </ul>
       </aside>
 
@@ -112,7 +165,9 @@ export default function LibraryClient({
 
                 <div className={styles.cardContent}>
                   <div className={styles.cardTags}>
-                    <span className={styles.mainTag}>{prompt.tags?.[0] || '提示词'}</span>
+                    <span className={styles.mainTag}>
+                      {getIcon(prompt.tags?.[0] || '')} {prompt.tags?.[0] || '提示词'}
+                    </span>
                     {prompt.category && <span className={styles.subTag}>{prompt.category}</span>}
                   </div>
 
