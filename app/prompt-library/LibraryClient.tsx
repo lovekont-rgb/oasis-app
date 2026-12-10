@@ -71,21 +71,23 @@ export default function LibraryClient({
     )
   }
 
-  // 智能匹配图标（根据你截图里的分类写死的）
+  // 智能匹配图标
   const getIcon = (name: string) => {
-    if (name.includes('画图')) return '🖼️'
-    if (name.includes('文案')) return '📝'
-    if (name.includes('科研')) return '🔬'
-    if (name.includes('代码')) return '💻'
-    if (name.includes('休闲')) return '🎮'
-    if (name.includes('语言')) return '🌍'
-    if (name.includes('学业')) return '📚'
-    if (name.includes('教师')) return '🎓'
+    if (name.includes('画图') || name.includes('图片')) return '🎨'
+    if (name.includes('文案') || name.includes('写作')) return '✍️'
+    if (name.includes('科研') || name.includes('学术')) return '🔬'
+    if (name.includes('代码') || name.includes('开发')) return '💻'
+    if (name.includes('娱乐') || name.includes('休闲')) return '🎮'
+    if (name.includes('语言') || name.includes('学习')) return '🌍'
+    if (name.includes('学业') || name.includes('辅导')) return '🎓'
+    if (name.includes('教师')) return '🧑‍🏫'
     if (name.includes('Office')) return '📊'
     if (name.includes('礼物')) return '🎁'
     return '📁'
   }
 
+  // 过滤空分类
+  const validCategoryIds = new Set(initialPrompts.map((p) => p.category_id))
   const roots = categories.filter((c) => !c.parent_id)
 
   return (
@@ -103,21 +105,17 @@ export default function LibraryClient({
           </li>
 
           {roots.map((root) => {
-            const children = categories.filter((c) => c.parent_id === root.id)
+            const children = categories.filter((c) => c.parent_id === root.id && validCategoryIds.has(c.id))
+            if (children.length === 0) return null
             const isExpanded = expandedCats.includes(root.id)
 
             return (
               <li key={root.id} style={{ marginBottom: '8px' }}>
-                <div 
-                  onClick={() => toggleExpand(root.id)} 
-                  className={styles.menuItem} 
-                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-                >
+                <div onClick={() => toggleExpand(root.id)} className={styles.menuItem} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <span>{getIcon(root.name)}</span>
                     {root.name}
                   </span>
-                  {/* 青色发光箭头 */}
                   <span style={{ 
                     fontSize: '12px', 
                     color: 'var(--cyan)', 
@@ -132,11 +130,7 @@ export default function LibraryClient({
                   <ul style={{ listStyle: 'none', padding: '0 0 0 32px', marginTop: '4px' }}>
                     {children.map((child) => (
                       <li key={child.id}>
-                        <div 
-                          onClick={() => setActiveCat(child.id)} 
-                          className={`${styles.menuItem} ${activeCat === child.id ? styles.menuItemActive : ''}`} 
-                          style={{ fontSize: '13px', padding: '8px 12px' }}
-                        >
+                        <div onClick={() => setActiveCat(child.id)} className={`${styles.menuItem} ${activeCat === child.id ? styles.menuItemActive : ''}`} style={{ fontSize: '13px', padding: '8px 12px' }}>
                           {child.name}
                         </div>
                       </li>
@@ -165,9 +159,7 @@ export default function LibraryClient({
 
                 <div className={styles.cardContent}>
                   <div className={styles.cardTags}>
-                    <span className={styles.mainTag}>
-                      {prompt.tags?.[0] || '提示词'}
-                    </span>
+                    <span className={styles.mainTag}>{prompt.tags?.[0] || '提示词'}</span>
                     {prompt.category && <span className={styles.subTag}>{prompt.category}</span>}
                   </div>
 

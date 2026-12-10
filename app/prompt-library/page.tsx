@@ -23,7 +23,7 @@ export default async function PromptLibraryPage() {
     <main className="page-container">
       <div className="ui-badge"><span className="ui-badge-dot"></span>PROMPT LIBRARY</div>
       <h1 className="ui-title">
-       <span className="ui-title-gradient">提示词库</span>
+        <span className="ui-title-gradient">提示词库</span>
       </h1>
       <p className="ui-subtitle">汇集各类型高质量提示词，附带效果图与标签。点击即可复制，直接投入实战。</p>
       <LibraryClient
