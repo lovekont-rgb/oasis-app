@@ -17,10 +17,8 @@ export default function LibraryClient({
   userId: string | null
 }) {
   const [activeCat, setActiveCat] = useState<number | 'all'>('all')
-  const [expandedCats, setExpandedCats] = useState<number[]>([])
   const [copiedId, setCopiedId] = useState<number | null>(null)
   
-  // 管理用户点赞、收藏的状态
   const [userActions, setUserActions] = useState<{ [key: number]: { liked: boolean, collected: boolean } }>(() => {
     const map: { [key: number]: { liked: boolean, collected: boolean } } = {}
     interactions.forEach(i => {
@@ -31,7 +29,6 @@ export default function LibraryClient({
     return map
   })
 
-  // 管理数字变化
   const [counts, setCounts] = useState<{ [key: number]: { likes: number, collects: number } }>(() => {
     const map: { [key: number]: { likes: number, collects: number } } = {}
     initialPrompts.forEach(p => map[p.id] = { likes: p.likes, collects: p.collects })
@@ -55,7 +52,6 @@ export default function LibraryClient({
     const currentAction = userActions[id] || { liked: false, collected: false }
     const currentCount = counts[id] || { likes: 0, collects: 0 }
     
-    // 乐观更新界面
     setUserActions(prev => ({
       ...prev,
       [id]: { ...currentAction, [type === 'like' ? 'liked' : 'collected']: !currentAction[type === 'like' ? 'liked' : 'collected'] }
@@ -68,14 +64,9 @@ export default function LibraryClient({
     await toggleInteraction(id, type)
   }
 
-  const toggleExpand = (id: number) => {
-    setExpandedCats((prev) =>
-      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
-    )
-  }
-
+  // 过滤掉没有任何提示词的分类
   const validCategoryIds = new Set(initialPrompts.map((p) => p.category_id))
-  const roots = categories.filter((c) => !c.parent_id)
+  const displayCategories = categories.filter(c => validCategoryIds.has(c.id))
 
   return (
     <div className={styles.layoutContainer}>
@@ -91,31 +82,17 @@ export default function LibraryClient({
             </div>
           </li>
 
-          {roots.map((root) => {
-            const children = categories.filter((c) => c.parent_id === root.id && validCategoryIds.has(c.id))
-            if (children.length === 0) return null
-            const isExpanded = expandedCats.includes(root.id)
-
-            return (
-              <li key={root.id} style={{ marginBottom: '8px' }}>
-                <div onClick={() => toggleExpand(root.id)} className={styles.menuItem} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span>📁 {root.name}</span>
-                  <span style={{ fontSize: '10px' }}>{isExpanded ? '▼' : '▶'}</span>
-                </div>
-                {isExpanded && (
-                  <ul style={{ listStyle: 'none', padding: '0 0 0 32px', marginTop: '4px' }}>
-                    {children.map((child) => (
-                      <li key={child.id}>
-                        <div onClick={() => setActiveCat(child.id)} className={`${styles.menuItem} ${activeCat === child.id ? styles.menuItemActive : ''}`} style={{ fontSize: '13px', padding: '8px 12px' }}>
-                          {child.name}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            )
-          })}
+          {/* 直接平铺渲染大分类 */}
+          {displayCategories.map((cat) => (
+            <li key={cat.id} style={{ marginBottom: '8px' }}>
+              <div
+                onClick={() => setActiveCat(cat.id)}
+                className={`${styles.menuItem} ${activeCat === cat.id ? styles.menuItemActive : ''}`}
+              >
+                <span>📁 {cat.name}</span>
+              </div>
+            </li>
+          ))}
         </ul>
       </aside>
 
@@ -127,7 +104,6 @@ export default function LibraryClient({
 
             return (
               <div key={prompt.id} className={styles.card}>
-                {/* 图片展示区域 */}
                 {prompt.image_url && (
                   <div className={styles.imageWrapper}>
                     <img src={prompt.image_url} alt={prompt.title} className={styles.cardImage} />
@@ -136,12 +112,8 @@ export default function LibraryClient({
 
                 <div className={styles.cardContent}>
                   <div className={styles.cardTags}>
-                    <span className={styles.mainTag}>
-                      {prompt.category === '画图' ? '🎨 画图' : prompt.category === '写作' ? '✍️ 写作' : prompt.category}
-                    </span>
-                    {prompt.tags?.map((tag) => (
-                      <span key={tag} className={styles.subTag}>{tag}</span>
-                    ))}
+                    <span className={styles.mainTag}>{prompt.tags?.[0] || '提示词'}</span>
+                    {prompt.category && <span className={styles.subTag}>{prompt.category}</span>}
                   </div>
 
                   <h3 className={styles.cardTitle}>{prompt.title}</h3>
