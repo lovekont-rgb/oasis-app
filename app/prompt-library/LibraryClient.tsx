@@ -36,11 +36,37 @@ export default function LibraryClient({
     return map
   })
 
-  // 【核心修复】：如果分类 ID 匹配不上，就直接用分类名字匹配！
+  // 【终极过滤逻辑】彻底解决 ID 错乱或空格问题！
   const filteredPrompts = initialPrompts.filter((p) => {
     if (activeCat === 'all') return p.likes > 5000
-    const activeCatName = categories.find(c => c.id === activeCat)?.name
-    return p.category_id === activeCat || p.category === activeCatName
+    
+    const activeCategory = categories.find(c => c.id === activeCat)
+    if (!activeCategory) return false
+
+    const activeName = activeCategory.name.trim()
+
+    // 1. 只要 ID 对上，直接显示
+    if (p.category_id === activeCat) return true
+
+    // 2. 只要数据的分类名字，或者标签里包含这个分类名，直接显示
+    if (p.category && p.category.includes(activeName)) return true
+    if (p.tags && p.tags.some(t => t && t.includes(activeName))) return true
+
+    // 3. 如果点击的是子类（比如点 AI画图 下面的 AI画图），只要数据带有父类的标签也显示
+    if (activeCategory.parent_id) {
+      const parentName = categories.find(c => c.id === activeCategory.parent_id)?.name.trim()
+      if (parentName && p.tags && p.tags.some(t => t && t.includes(parentName))) {
+        return true
+      }
+    }
+
+    // 4. 如果点击的是父类，把它底下所有子类包含的数据全拉出来
+    if (!activeCategory.parent_id) {
+      const childIds = categories.filter(c => c.parent_id === activeCategory.id).map(c => c.id)
+      if (childIds.includes(p.category_id || -1)) return true
+    }
+
+    return false
   })
 
   const handleCopy = async (id: number, content: string) => {
@@ -87,7 +113,6 @@ export default function LibraryClient({
     return '📁'
   }
 
-  // 【放宽限制】：只要有子分类，就显示父类，哪怕因为数据问题暂时没关联上
   const roots = categories.filter((c) => !c.parent_id)
 
   return (
