@@ -33,33 +33,30 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
   }
 
   return (
-    // 【调整 1】：paddingTop 从 100px 缩小至 80px
-    <main className="page-container" style={{ paddingTop: '80px', minHeight: '100vh' }}>
+    // 【修改 1】：顶部间距缩小 50%，改为 40px
+    <main className="page-container" style={{ paddingTop: '40px', minHeight: '100vh' }}>
       
       {/* 面包屑导航 */}
-      {/* 【调整 2】：marginBottom 缩小至 8px */}
-      <div style={{ marginBottom: '8px', fontSize: '14px', color: 'var(--text-dim)' }}>
+      <div style={{ marginBottom: '24px', fontSize: '14px', color: 'var(--text-dim)' }}>
         <Link href="/tools" style={{ color: 'var(--text-dim)', textDecoration: 'none' }}>工具矩阵</Link>
         <span style={{ margin: '0 8px' }}>/</span>
         <span style={{ color: 'var(--cyan)' }}>{tool.name}</span>
       </div>
 
-      {/* 顶部大标题 */}
-      <h1 style={{ 
-        fontSize: '3rem', 
-        fontWeight: '900', 
-        margin: '0 0 20px 0', 
-        color: 'var(--text-primary)',
-        letterSpacing: '-0.02em',
-        textShadow: '0 0 30px rgba(0, 212, 255, 0.1)'
-      }}>
-        {tool.name}
-      </h1>
-
-      {/* 工具名片区 */}
-      <div className="ui-card" style={{ padding: '40px', marginBottom: '40px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '20px' }}>
+      {/* 【修改 2】：删除原来冗长的卡片，将标题、简介、标签和按钮整合到同一区域 */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '20px', marginBottom: '40px' }}>
         <div>
-          <p style={{ fontSize: '1.1rem', color: 'var(--text-secondary)', margin: '0 0 20px 0', maxWidth: '600px', lineHeight: 1.6 }}>
+          <h1 style={{ 
+            fontSize: '3rem', 
+            fontWeight: '900', 
+            margin: '0 0 16px 0', 
+            color: 'var(--text-primary)',
+            letterSpacing: '-0.02em',
+            textShadow: '0 0 30px rgba(0, 212, 255, 0.1)'
+          }}>
+            {tool.name}
+          </h1>
+          <p style={{ fontSize: '1.1rem', color: 'var(--text-secondary)', margin: '0 0 20px 0', maxWidth: '700px', lineHeight: 1.6 }}>
             {tool.description || '探索该工具的无限可能。'}
           </p>
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
@@ -72,8 +69,8 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
           </div>
         </div>
 
-        {/* 官网跳转按钮 */}
-        <div style={{ display: 'flex', gap: '16px' }}>
+        {/* 立即访问按钮 */}
+        <div style={{ display: 'flex', alignItems: 'center', marginTop: '12px' }}>
           {tool.website_url ? (
             <a href={tool.website_url} target="_blank" rel="noopener noreferrer" className="ui-button" style={{
               padding: '12px 32px', borderRadius: '100px', background: 'var(--cyan)', color: '#05070d',
@@ -95,30 +92,29 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
       </div>
 
       {/* 主体：双栏内容区 */}
-      {/* 【调整 3】：通过 alignItems: 'stretch' 让左右等高，左侧内部 flex 撑开 */}
       <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '40px', alignItems: 'stretch' }}>
         
         {/* 左栏：深度解析 */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '32px', height: '100%' }}>
           
-          {/* 加上 flex: 1，让这个卡片自动撑满剩余高度，与右侧三个块对齐 */}
-          <div className="ui-card" style={{ padding: '32px', flex: 1, display: 'flex', flexDirection: 'column' }}>
+          <div className="ui-card" style={{ padding: '32px' }}>
             <h2 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '20px', color: 'var(--text-primary)' }}>📖 工具介绍</h2>
             {tool.full_description ? (
-              <p style={{ color: 'var(--text-secondary)', lineHeight: 1.8, whiteSpace: 'pre-wrap', flex: 1 }}>{tool.full_description}</p>
+              <p style={{ color: 'var(--text-secondary)', lineHeight: 1.8, whiteSpace: 'pre-wrap' }}>{tool.full_description}</p>
             ) : (
-              <div style={{ padding: '20px', background: 'rgba(0,0,0,0.2)', borderRadius: '8px', borderLeft: '3px solid var(--text-dim)', color: 'var(--text-dim)', fontFamily: 'monospace', flex: 1 }}>
+              <div style={{ padding: '20px', background: 'rgba(0,0,0,0.2)', borderRadius: '8px', borderLeft: '3px solid var(--text-dim)', color: 'var(--text-dim)', fontFamily: 'monospace' }}>
                 &gt; 终端提示：该工具的作者暂未提供详细说明书，建议直接访问官网探索。
               </div>
             )}
           </div>
 
-          <div className="ui-card" style={{ padding: '32px' }}>
+          {/* 【修改 3】：给核心功能卡片加上 flex: 1，它会在垂直方向自动拉伸，底部与右侧完全对齐 */}
+          <div className="ui-card" style={{ padding: '32px', flex: 1, display: 'flex', flexDirection: 'column' }}>
             <h2 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '20px', color: 'var(--text-primary)' }}>✨ 核心功能</h2>
             {tool.features && tool.features.length > 0 ? (
-              <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignContent: 'flex-start', flex: 1 }}>
                 {tool.features.map((feature: string, i: number) => (
-                  <span key={i} style={{ padding: '8px 16px', background: 'rgba(123,97,255,0.1)', color: 'var(--violet)', border: '1px solid rgba(123,97,255,0.3)', borderRadius: '100px', fontSize: '14px' }}>
+                  <span key={i} style={{ padding: '8px 16px', background: 'rgba(123,97,255,0.1)', color: 'var(--violet)', border: '1px solid rgba(123,97,255,0.3)', borderRadius: '100px', fontSize: '14px', height: 'fit-content' }}>
                     {feature}
                   </span>
                 ))}
@@ -129,10 +125,9 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
           </div>
         </div>
 
-        {/* 右栏：相关信息（三块不动） */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', position: 'sticky', top: '90px' }}>
+        {/* 右栏：相关信息 */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
-          {/* 块 1：价格说明 */}
           <div className="ui-card" style={{ padding: '24px' }}>
             <h3 style={{ fontSize: '1.2rem', fontWeight: 'bold', marginBottom: '16px', color: 'var(--text-primary)' }}>💵 价格说明</h3>
             <p style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: 1.6 }}>
@@ -142,7 +137,6 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
             </p>
           </div>
 
-          {/* 块 2：适用平台 */}
           <div className="ui-card" style={{ padding: '24px' }}>
             <h3 style={{ fontSize: '1.2rem', fontWeight: 'bold', marginBottom: '16px', color: 'var(--text-primary)' }}>🌐 适用平台</h3>
             <p style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: 1.6 }}>
@@ -150,7 +144,6 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
             </p>
           </div>
 
-          {/* 块 3：官方链接 */}
           <div className="ui-card" style={{ padding: '24px' }}>
             <h3 style={{ fontSize: '1.2rem', fontWeight: 'bold', marginBottom: '16px', color: 'var(--text-primary)' }}>🔗 官方链接</h3>
             {tool.website_url ? (
