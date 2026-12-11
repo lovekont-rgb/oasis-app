@@ -9,8 +9,7 @@ export default async function PromptLibraryPage() {
   const { data: { user } } = await supabase.auth.getUser()
 
   const [{ data: prompts }, { data: categories }] = await Promise.all([
-    supabase.from('prompt_library').select('*').order('id', { ascending: false }),
-    supabase.from('prompt_categories').select('*').order('sort_order'),
+supabase.from('prompt_library').select('*').order('id', { ascending: false }).range(0, 9999),    supabase.from('prompt_categories').select('*').order('sort_order'),
   ])
 
   let interactions: { prompt_id: number, type: string }[] = []
