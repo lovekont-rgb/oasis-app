@@ -15,7 +15,7 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
     notFound()
   }
 
-  // 2. 查询同类推荐工具（排除自己，最多取 3 个）
+  // 2. 查询同类推荐工具
   const { data: relatedTools } = await supabase
     .from('tools')
     .select('id, name, description, pricing')
@@ -36,18 +36,28 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
     <main className="page-container" style={{ paddingTop: '100px', minHeight: '100vh' }}>
       
       {/* 面包屑导航 */}
-      <div style={{ marginBottom: '32px', fontSize: '14px', color: 'var(--text-dim)' }}>
+      <div style={{ marginBottom: '16px', fontSize: '14px', color: 'var(--text-dim)' }}>
         <Link href="/tools" style={{ color: 'var(--text-dim)', textDecoration: 'none' }}>工具矩阵</Link>
         <span style={{ margin: '0 8px' }}>/</span>
         <span style={{ color: 'var(--cyan)' }}>{tool.name}</span>
       </div>
 
-      {/* 顶部：工具名片区 */}
+      {/* 1. 新增顶部大标题，填补了红框区域的空白 */}
+      <h1 style={{ 
+        fontSize: '3rem', 
+        fontWeight: '900', 
+        margin: '0 0 24px 0', 
+        color: 'var(--text-primary)',
+        letterSpacing: '-0.02em',
+        textShadow: '0 0 30px rgba(0, 212, 255, 0.1)' // 微弱发光，符合 OASIS 风格
+      }}>
+        {tool.name}
+      </h1>
+
+      {/* 工具名片区 */}
       <div className="ui-card" style={{ padding: '40px', marginBottom: '40px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '20px' }}>
         <div>
-          <h1 style={{ fontSize: '2.5rem', fontWeight: 'bold', margin: '0 0 12px 0', color: 'var(--text-primary)' }}>
-            {tool.name}
-          </h1>
+          {/* 这里的 h1 移到了上面，原本的位置换成了精简的一句话简介 */}
           <p style={{ fontSize: '1.1rem', color: 'var(--text-secondary)', margin: '0 0 20px 0', maxWidth: '600px', lineHeight: 1.6 }}>
             {tool.description || '探索该工具的无限可能。'}
           </p>
@@ -115,8 +125,10 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
           </div>
         </div>
 
-        {/* 右栏：相关信息 */}
+        {/* 右栏：相关信息（补全了三块内容，使其对齐） */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', position: 'sticky', top: '100px' }}>
+          
+          {/* 块 1：价格说明 */}
           <div className="ui-card" style={{ padding: '24px' }}>
             <h3 style={{ fontSize: '1.2rem', fontWeight: 'bold', marginBottom: '16px', color: 'var(--text-primary)' }}>💵 价格说明</h3>
             <p style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: 1.6 }}>
@@ -125,6 +137,27 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
                '该工具需付费订阅，建议前往官网查看最新定价方案。'}
             </p>
           </div>
+
+          {/* 块 2：适用平台（新增） */}
+          <div className="ui-card" style={{ padding: '24px' }}>
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 'bold', marginBottom: '16px', color: 'var(--text-primary)' }}>🌐 适用平台</h3>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: 1.6 }}>
+              网页版 / iOS / Android / 桌面端 (Windows/macOS)
+            </p>
+          </div>
+
+          {/* 块 3：官方链接（新增） */}
+          <div className="ui-card" style={{ padding: '24px' }}>
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 'bold', marginBottom: '16px', color: 'var(--text-primary)' }}>🔗 官方链接</h3>
+            {tool.website_url ? (
+               <a href={tool.website_url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--cyan)', fontSize: '14px', wordBreak: 'break-all' }}>
+                 {tool.website_url.replace('https://', '')}
+               </a>
+            ) : (
+               <p style={{ color: 'var(--text-dim)', fontSize: '14px' }}>暂未提供</p>
+            )}
+          </div>
+
         </div>
       </div>
 
