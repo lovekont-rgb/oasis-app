@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import Link from 'next/link' // 新增引入 Link
 import styles from './tools.module.css'
 
 export default function ToolsClient({ initialTools }: { initialTools: any[] }) {
@@ -8,7 +9,8 @@ export default function ToolsClient({ initialTools }: { initialTools: any[] }) {
 
   const filteredTools = initialTools.filter((t) => {
     const matchCat = activeCat === 'all' || t.category === activeCat
-    const matchQuery = !query || t.name.toLowerCase().includes(query.toLowerCase()) || t.description.includes(query)
+    // 修复隐患：使用 ?. 防止 description 为空时报错
+    const matchQuery = !query || t.name.toLowerCase().includes(query.toLowerCase()) || t.description?.includes(query)
     return matchCat && matchQuery
   })
 
@@ -37,7 +39,13 @@ export default function ToolsClient({ initialTools }: { initialTools: any[] }) {
 
       <div className={styles.grid}>
         {filteredTools.map((tool) => (
-          <div key={tool.id} className="ui-card">
+          /* 把外层 div 换成 Link，保留 ui-card 样式 */
+          <Link 
+            key={tool.id} 
+            href={`/tools/${tool.id}`} 
+            className="ui-card"
+            style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}
+          >
             <div className={styles.cardHead}>
               <h3 className={styles.cardName}>{tool.name}</h3>
               <span className={`${styles.badge} ${tool.pricing === 'free' ? styles.badgeFree : tool.pricing === 'paid' ? styles.badgePaid : styles.badgeOss}`}>
@@ -45,7 +53,7 @@ export default function ToolsClient({ initialTools }: { initialTools: any[] }) {
               </span>
             </div>
             <p className={styles.cardDesc}>{tool.description}</p>
-          </div>
+          </Link>
         ))}
       </div>
       {filteredTools.length === 0 && <div className={styles.empty}>没有匹配的工具。</div>}
