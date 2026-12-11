@@ -9,23 +9,33 @@ export const instant = false
 export default async function Home() {
   const supabase = await createClient()
 
+  // 指定首页要展示的 12 个工具名称（精准替换）
+  const targetToolNames = [
+    'ChatGPT', 'Claude', 'Gemini', 'Kimi', 
+    '文心一言', '通义千问', '豆包', '智谱清言', 
+    '即梦', '可灵', 'ComfyUI', '夸克'
+  ]
+
   // 并发查询所需数据
   const [
     { count: dbCourses },
-    { count: dbTools, data: tools },
+    { count: dbToolsCount },
     { count: dbUsers },
-    { data: paths }
+    { data: paths },
+    { data: featuredToolsData }
   ] = await Promise.all([
     supabase.from('courses').select('*', { count: 'exact', head: true }),
-    supabase.from('tools').select('*', { count: 'exact' }).limit(12), // 【修改 1】：从 limit(8) 改成 limit(12)
+    supabase.from('tools').select('*', { count: 'exact', head: true }), // 只查总数
     supabase.from('profiles').select('*', { count: 'exact', head: true }),
-    supabase.from('learning_paths').select('*').order('sort_order', { ascending: true }).limit(6)
+    supabase.from('learning_paths').select('*').order('sort_order', { ascending: true }).limit(6),
+    // 精准拉取这 12 个工具的数据
+    supabase.from('tools').select('*').in('name', targetToolNames)
   ])
 
   // 计算统计数据（加上基数）
   const totalCourses = 120 + (dbCourses || 0)
   const totalUsers = 1253 + (dbUsers || 0)
-  const totalTools = dbTools || 86
+  const totalTools = dbToolsCount || 100
   const totalPaths = paths?.length || 6
 
   // 兜底数据
@@ -48,18 +58,13 @@ export default async function Home() {
       }))
     : fallbackPaths
 
-  const fallbackTools = [
-    { id: null, name: 'ChatGPT', description: '通用对话与推理' },
-    { id: null, name: 'ComfyUI', description: '节点式图像工作流' },
-    { id: null, name: '可灵 AI', description: '视频生成与运镜' },
-    { id: null, name: 'Cursor', description: 'AI 优先代码编辑器' },
-    { id: null, name: 'Claude', description: '长文档与代码' },
-    { id: null, name: 'Midjourney', description: '高质量视觉生成' },
-    { id: null, name: '即梦 AI', description: '图生视频上手快' },
-    { id: null, name: 'Suno', description: '文本生成音乐' }
-  ]
-
-  const displayTools = (tools && tools.length > 0) ? tools : fallbackTools
+  // 按照指定顺序排列拉取到的 12 个工具
+  const toolsMap = new Map((featuredToolsData || []).map(t => [t.name, t]))
+  const displayTools = targetToolNames.map(name => {
+    if (toolsMap.has(name)) return toolsMap.get(name)
+    // 如果数据库里没找到，生成一个占位卡片（防止报错）
+    return { id: null, name: name, description: '优质的 AI 辅助工具' }
+  })
 
   return (
     <main className="page-container">
@@ -181,14 +186,13 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* 4. 精选工具预览 (支持跳转详情) */}
+      {/* 4. 精选工具预览 (固定展示 12 个指定工具) */}
       <section style={{ marginTop: '80px' }}>
         <div className="ui-badge"><span className="ui-badge-dot"></span>TOOL MATRIX</div>
         <h2 className="ui-title">精选 <span className="ui-title-gradient">{totalTools}+</span> AIGC 工具</h2>
         <p className="ui-subtitle">按场景分类，标注免费 / 开源属性。 <Link href="/tools" style={{ color: 'var(--cyan)' }}>进入完整工具库 →</Link></p>
         
         <div className={styles.toolPreviewGrid}>
-          {/* 【修改 2】：将 div 替换为 Link，并判断是否有真实 id */}
           {displayTools.map((tool, idx) => (
             tool.id ? (
               <Link key={tool.id} href={`/tools/${tool.id}`} className={styles.toolMini} style={{ textDecoration: 'none', display: 'block', cursor: 'pointer' }}>
