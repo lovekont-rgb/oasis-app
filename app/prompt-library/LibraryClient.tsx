@@ -36,7 +36,7 @@ export default function LibraryClient({
     return map
   })
 
-  // 【绝杀】完全从数据中提取真实分类，不管数据库表了！
+  // 根据数据动态生成分类树
   const tree = useMemo(() => {
     const map: { [parent: string]: Set<string> } = {}
     initialPrompts.forEach(p => {
@@ -48,8 +48,9 @@ export default function LibraryClient({
     return map
   }, [initialPrompts])
 
+  // 【核心修改 1】：过滤条件，精选推荐的门槛改为 > 3000
   const filteredPrompts = initialPrompts.filter((p) => {
-    if (activeCat === 'all') return p.likes > 5000
+    if (activeCat === 'all') return p.likes > 3000
     return (p.tags?.[0]?.trim() === activeCat) || (p.category?.trim() === activeCat)
   })
 
@@ -97,6 +98,21 @@ export default function LibraryClient({
     return '📁'
   }
 
+  // 【核心修改 2】：自定义左侧大分类的固定排序
+  const PREFERRED_ORDER = ['AI画图', '文案生成', '科研帮助', '代码开发', '休闲娱乐', '语言学习', '学业辅导', '教师教学', 'Office系列', '礼物挑选']
+  
+  const sortedRootNames = Object.keys(tree).sort((a, b) => {
+    const idxA = PREFERRED_ORDER.indexOf(a)
+    const idxB = PREFERRED_ORDER.indexOf(b)
+    // 如果都在预设顺序里，按照预设排
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB
+    // 如果只有一个在预设里，它在前面
+    if (idxA !== -1) return -1
+    if (idxB !== -1) return 1
+    // 都不在预设里，按拼音排
+    return a.localeCompare(b, 'zh-CN')
+  })
+
   return (
     <div className={styles.layoutContainer}>
       <aside className={styles.sidebar}>
@@ -111,8 +127,12 @@ export default function LibraryClient({
             </div>
           </li>
 
-          {Object.keys(tree).map((rootName) => {
+          {/* 渲染排序后的父分类 */}
+          {sortedRootNames.map((rootName) => {
             const isExpanded = expandedCats.includes(rootName)
+            // 子分类也顺手按拼音排个序，看起来更整齐
+            const childList = Array.from(tree[rootName]).sort((a, b) => a.localeCompare(b, 'zh-CN'))
+
             return (
               <li key={rootName} style={{ marginBottom: '8px' }}>
                 <div onClick={() => toggleExpand(rootName)} className={styles.menuItem} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -125,7 +145,7 @@ export default function LibraryClient({
                 
                 {isExpanded && (
                   <ul style={{ listStyle: 'none', padding: '0 0 0 32px', marginTop: '4px' }}>
-                    {Array.from(tree[rootName]).map((childName) => (
+                    {childList.map((childName) => (
                       <li key={childName}>
                         <div onClick={() => setActiveCat(childName)} className={`${styles.menuItem} ${activeCat === childName ? styles.menuItemActive : ''}`} style={{ fontSize: '13px', padding: '8px 12px' }}>
                           {childName}
