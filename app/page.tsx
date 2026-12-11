@@ -9,11 +9,11 @@ export const instant = false
 export default async function Home() {
   const supabase = await createClient()
 
-  // 指定首页要展示的 12 个工具名称（精准替换）
+  // 【修复】：将名字改成和数据库完全一致的“即梦 AI”和“可灵 AI”
   const targetToolNames = [
     'ChatGPT', 'Claude', 'Gemini', 'Kimi', 
     '文心一言', '通义千问', '豆包', '智谱清言', 
-    '即梦', '可灵', 'ComfyUI', '夸克'
+    '即梦 AI', '可灵 AI', 'ComfyUI', '夸克'
   ]
 
   // 并发查询所需数据
@@ -25,7 +25,7 @@ export default async function Home() {
     { data: featuredToolsData }
   ] = await Promise.all([
     supabase.from('courses').select('*', { count: 'exact', head: true }),
-    supabase.from('tools').select('*', { count: 'exact', head: true }), // 只查总数
+    supabase.from('tools').select('*', { count: 'exact', head: true }), 
     supabase.from('profiles').select('*', { count: 'exact', head: true }),
     supabase.from('learning_paths').select('*').order('sort_order', { ascending: true }).limit(6),
     // 精准拉取这 12 个工具的数据
@@ -186,7 +186,7 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* 4. 精选工具预览 (固定展示 12 个指定工具) */}
+      {/* 4. 精选工具预览 */}
       <section style={{ marginTop: '80px' }}>
         <div className="ui-badge"><span className="ui-badge-dot"></span>TOOL MATRIX</div>
         <h2 className="ui-title">精选 <span className="ui-title-gradient">{totalTools}+</span> AIGC 工具</h2>
