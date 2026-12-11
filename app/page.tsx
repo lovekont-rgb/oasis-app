@@ -1,7 +1,7 @@
-import CountUp from './CountUp'
 import Link from 'next/link'
 import styles from './index.module.css'
 import { createClient } from '@/lib/supabase/server'
+import CountUp from './CountUp'
 
 // 读数据库的页面必须加这个
 export const instant = false
@@ -17,9 +17,9 @@ export default async function Home() {
     { data: paths }
   ] = await Promise.all([
     supabase.from('courses').select('*', { count: 'exact', head: true }),
-    supabase.from('tools').select('*', { count: 'exact' }).limit(8), // 取前 8 个工具
+    supabase.from('tools').select('*', { count: 'exact' }).limit(12), // 【修改 1】：从 limit(8) 改成 limit(12)
     supabase.from('profiles').select('*', { count: 'exact', head: true }),
-    supabase.from('learning_paths').select('*').order('sort_order', { ascending: true }).limit(6) // 取前 6 个路径
+    supabase.from('learning_paths').select('*').order('sort_order', { ascending: true }).limit(6)
   ])
 
   // 计算统计数据（加上基数）
@@ -28,7 +28,7 @@ export default async function Home() {
   const totalTools = dbTools || 86
   const totalPaths = paths?.length || 6
 
-  // 兜底数据：如果数据库没数据，就用原来的静态数据
+  // 兜底数据
   const fallbackPaths = [
     { n: '01', t: '剪辑基础', f: '剪辑 · 调色 · 节奏', c: ['剪映', 'PR', '达芬奇'], d: '独立剪辑作品' },
     { n: '02', t: '拍摄基础', f: '构图 · 运镜 · 灯光', c: ['手机', '相机', '云台'], d: '拍摄素材与成片' },
@@ -49,14 +49,14 @@ export default async function Home() {
     : fallbackPaths
 
   const fallbackTools = [
-    { name: 'ChatGPT', description: '通用对话与推理' },
-    { name: 'ComfyUI', description: '节点式图像工作流' },
-    { name: '可灵 AI', description: '视频生成与运镜' },
-    { name: 'Cursor', description: 'AI 优先代码编辑器' },
-    { name: 'Claude', description: '长文档与代码' },
-    { name: 'Midjourney', description: '高质量视觉生成' },
-    { name: '即梦 AI', description: '图生视频上手快' },
-    { name: 'Suno', description: '文本生成音乐' }
+    { id: null, name: 'ChatGPT', description: '通用对话与推理' },
+    { id: null, name: 'ComfyUI', description: '节点式图像工作流' },
+    { id: null, name: '可灵 AI', description: '视频生成与运镜' },
+    { id: null, name: 'Cursor', description: 'AI 优先代码编辑器' },
+    { id: null, name: 'Claude', description: '长文档与代码' },
+    { id: null, name: 'Midjourney', description: '高质量视觉生成' },
+    { id: null, name: '即梦 AI', description: '图生视频上手快' },
+    { id: null, name: 'Suno', description: '文本生成音乐' }
   ]
 
   const displayTools = (tools && tools.length > 0) ? tools : fallbackTools
@@ -80,24 +80,12 @@ export default async function Home() {
           <Link href="/modules" className={styles.btnGhost}>查看课程模块</Link>
         </div>
         
-        {/* 数据统计 */}
+        {/* 数据统计 (带数字滚动动画) */}
         <div className={styles.stats}>
-          <div className={styles.statItem}>
-            <h3><CountUp value={totalCourses} /></h3>
-            <p>实战课程</p>
-          </div>
-          <div className={styles.statItem}>
-            <h3><CountUp value={totalTools} /></h3>
-            <p>AI 工具收录</p>
-          </div>
-          <div className={styles.statItem}>
-            <h3><CountUp value={totalUsers} duration={2500} /></h3>
-            <p>学习者</p>
-          </div>
-          <div className={styles.statItem}>
-            <h3><CountUp value={totalPaths} /></h3>
-            <p>阶段路径</p>
-          </div>
+          <div className={styles.statItem}><h3><CountUp value={totalCourses} /></h3><p>实战课程</p></div>
+          <div className={styles.statItem}><h3><CountUp value={totalTools} /></h3><p>AI 工具收录</p></div>
+          <div className={styles.statItem}><h3><CountUp value={totalUsers} duration={2500} /></h3><p>学习者</p></div>
+          <div className={styles.statItem}><h3><CountUp value={totalPaths} /></h3><p>阶段路径</p></div>
         </div>
       </section>
 
@@ -122,15 +110,13 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* 3. 核心能力栈 (Bento 网格，完美填补了空白) */}
+      {/* 3. 核心能力栈 (Bento 网格) */}
       <section style={{ marginTop: '80px' }}>
         <div className="ui-badge"><span className="ui-badge-dot"></span>COURSE MODULES</div>
         <h2 className="ui-title">覆盖 AIGC 核心 <span className="ui-title-gradient">能力栈</span></h2>
         <p className="ui-subtitle">按能力维度组织课程，而非按工具堆砌。 <Link href="/modules" style={{ color: 'var(--cyan)' }}>查看完整大纲 →</Link></p>
         
         <div className={styles.bentoGrid}>
-          
-          {/* 1. 提示词工程 (宽卡) */}
           <div className={`${styles.bentoItem} ${styles.span2}`}>
             <div>
               <div className={styles.bentoIcon}>⌘</div>
@@ -141,8 +127,6 @@ export default async function Home() {
               <span className={styles.chip}>CRISPE</span><span className={styles.chip}>ControlNet</span><span className={styles.chip}>图生图</span>
             </div>
           </div>
-
-          {/* 2. AI 视觉 (方卡) */}
           <div className={styles.bentoItem}>
             <div>
               <div className={styles.bentoIcon}>◈</div>
@@ -153,8 +137,6 @@ export default async function Home() {
               <span className={styles.chip}>ComfyUI</span><span className={styles.chip}>LoRA</span><span className={styles.chip}>FLUX</span>
             </div>
           </div>
-
-          {/* 3. AI 视频 (方卡) */}
           <div className={styles.bentoItem}>
             <div>
               <div className={styles.bentoIcon}>▶</div>
@@ -165,8 +147,6 @@ export default async function Home() {
               <span className={styles.chip}>可灵</span><span className={styles.chip}>即梦</span><span className={styles.chip}>Runway</span>
             </div>
           </div>
-
-          {/* 4. Agent (方卡) */}
           <div className={styles.bentoItem}>
             <div>
               <div className={styles.bentoIcon}>⚙</div>
@@ -177,8 +157,6 @@ export default async function Home() {
               <span className={styles.chip}>LangChain</span><span className={styles.chip}>Coze</span><span className={styles.chip}>MCP</span>
             </div>
           </div>
-
-          {/* 5. 数据分析 (方卡) */}
           <div className={styles.bentoItem}>
             <div>
               <div className={styles.bentoIcon}>📊</div>
@@ -189,8 +167,6 @@ export default async function Home() {
               <span className={styles.chip}>Dify</span><span className={styles.chip}>爬虫</span><span className={styles.chip}>RAG</span>
             </div>
           </div>
-
-          {/* 6. 商业变现 (宽卡) */}
           <div className={`${styles.bentoItem} ${styles.span2}`}>
             <div>
               <div className={styles.bentoIcon}>✦</div>
@@ -202,22 +178,29 @@ export default async function Home() {
               <span className={styles.chip} style={{ color: 'var(--violet)', borderColor: 'rgba(123,97,255,0.3)', background: 'rgba(123,97,255,0.1)' }}>作品集 Review</span>
             </div>
           </div>
-
         </div>
       </section>
 
-      {/* 4. 精选工具预览 */}
+      {/* 4. 精选工具预览 (支持跳转详情) */}
       <section style={{ marginTop: '80px' }}>
         <div className="ui-badge"><span className="ui-badge-dot"></span>TOOL MATRIX</div>
         <h2 className="ui-title">精选 <span className="ui-title-gradient">{totalTools}+</span> AIGC 工具</h2>
         <p className="ui-subtitle">按场景分类，标注免费 / 开源属性。 <Link href="/tools" style={{ color: 'var(--cyan)' }}>进入完整工具库 →</Link></p>
         
         <div className={styles.toolPreviewGrid}>
+          {/* 【修改 2】：将 div 替换为 Link，并判断是否有真实 id */}
           {displayTools.map((tool, idx) => (
-            <div key={idx} className={styles.toolMini}>
-              <h4>{tool.name}</h4>
-              <p>{tool.description || '暂无介绍'}</p>
-            </div>
+            tool.id ? (
+              <Link key={tool.id} href={`/tools/${tool.id}`} className={styles.toolMini} style={{ textDecoration: 'none', display: 'block', cursor: 'pointer' }}>
+                <h4>{tool.name}</h4>
+                <p>{tool.description || '暂无介绍'}</p>
+              </Link>
+            ) : (
+              <div key={idx} className={styles.toolMini}>
+                <h4>{tool.name}</h4>
+                <p>{tool.description || '暂无介绍'}</p>
+              </div>
+            )
           ))}
         </div>
       </section>
