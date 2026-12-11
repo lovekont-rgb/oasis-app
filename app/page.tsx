@@ -1,7 +1,66 @@
+import CountUp from './CountUp'
 import Link from 'next/link'
 import styles from './index.module.css'
+import { createClient } from '@/lib/supabase/server'
 
-export default function Home() {
+// 读数据库的页面必须加这个
+export const instant = false
+
+export default async function Home() {
+  const supabase = await createClient()
+
+  // 并发查询所需数据
+  const [
+    { count: dbCourses },
+    { count: dbTools, data: tools },
+    { count: dbUsers },
+    { data: paths }
+  ] = await Promise.all([
+    supabase.from('courses').select('*', { count: 'exact', head: true }),
+    supabase.from('tools').select('*', { count: 'exact' }).limit(8), // 取前 8 个工具
+    supabase.from('profiles').select('*', { count: 'exact', head: true }),
+    supabase.from('learning_paths').select('*').order('sort_order', { ascending: true }).limit(6) // 取前 6 个路径
+  ])
+
+  // 计算统计数据（加上基数）
+  const totalCourses = 120 + (dbCourses || 0)
+  const totalUsers = 1253 + (dbUsers || 0)
+  const totalTools = dbTools || 86
+  const totalPaths = paths?.length || 6
+
+  // 兜底数据：如果数据库没数据，就用原来的静态数据
+  const fallbackPaths = [
+    { n: '01', t: '剪辑基础', f: '剪辑 · 调色 · 节奏', c: ['剪映', 'PR', '达芬奇'], d: '独立剪辑作品' },
+    { n: '02', t: '拍摄基础', f: '构图 · 运镜 · 灯光', c: ['手机', '相机', '云台'], d: '拍摄素材与成片' },
+    { n: '03', t: '提示词工程', f: '提示词 · 控图逻辑 · 风格调教', c: ['ComfyUI', 'Midjourney', 'LibTV'], d: '风格统一的 AI 图集' },
+    { n: '04', t: 'AI 漫剧全流程', f: '剧本 · 分镜 · 配音 · 合成', c: ['RunningHub', 'LibTV', '剪映'], d: '完整 AI 漫剧成片' },
+    { n: '05', t: '商业实战', f: '需求对接 · 商业交付 · 甲方标准', c: ['全套工具栈', '真实项目'], d: '商业级作品' },
+    { n: '06', t: '作品集与就业', f: '作品集整理 · 求职 · 面试', c: ['作品集', '就业指导'], d: '完整就业作品集' }
+  ]
+
+  const displayPaths = (paths && paths.length > 0) 
+    ? paths.map(p => ({
+        n: p.num,
+        t: p.title,
+        f: p.core || p.subtitle || '暂无描述',
+        c: p.tools && p.tools.length > 0 ? p.tools : ['工具栈'],
+        d: p.deliverable || '交付物'
+      }))
+    : fallbackPaths
+
+  const fallbackTools = [
+    { name: 'ChatGPT', description: '通用对话与推理' },
+    { name: 'ComfyUI', description: '节点式图像工作流' },
+    { name: '可灵 AI', description: '视频生成与运镜' },
+    { name: 'Cursor', description: 'AI 优先代码编辑器' },
+    { name: 'Claude', description: '长文档与代码' },
+    { name: 'Midjourney', description: '高质量视觉生成' },
+    { name: '即梦 AI', description: '图生视频上手快' },
+    { name: 'Suno', description: '文本生成音乐' }
+  ]
+
+  const displayTools = (tools && tools.length > 0) ? tools : fallbackTools
+
   return (
     <main className="page-container">
       
@@ -23,10 +82,22 @@ export default function Home() {
         
         {/* 数据统计 */}
         <div className={styles.stats}>
-          <div className={styles.statItem}><h3>120</h3><p>实战课程</p></div>
-          <div className={styles.statItem}><h3>86</h3><p>AI 工具收录</p></div>
-          <div className={styles.statItem}><h3>24,000</h3><p>学习者</p></div>
-          <div className={styles.statItem}><h3>6</h3><p>阶段路径</p></div>
+          <div className={styles.statItem}>
+            <h3><CountUp value={totalCourses} /></h3>
+            <p>实战课程</p>
+          </div>
+          <div className={styles.statItem}>
+            <h3><CountUp value={totalTools} /></h3>
+            <p>AI 工具收录</p>
+          </div>
+          <div className={styles.statItem}>
+            <h3><CountUp value={totalUsers} duration={2500} /></h3>
+            <p>学习者</p>
+          </div>
+          <div className={styles.statItem}>
+            <h3><CountUp value={totalPaths} /></h3>
+            <p>阶段路径</p>
+          </div>
         </div>
       </section>
 
@@ -34,24 +105,16 @@ export default function Home() {
       <section style={{ marginTop: '80px' }}>
         <div className="ui-badge"><span className="ui-badge-dot"></span>LEARNING PATHS</div>
         <h2 className="ui-title">不是学工具，是学 <span className="ui-title-gradient">交付能力</span></h2>
-        <p className="ui-subtitle">6 个可验证阶段，每个阶段明确学习重点、工具栈与交付物。 <Link href="/paths" style={{ color: 'var(--cyan)' }}>查看完整路径 →</Link></p>
+        <p className="ui-subtitle">{totalPaths} 个可验证阶段，每个阶段明确学习重点、工具栈与交付物。 <Link href="/paths" style={{ color: 'var(--cyan)' }}>查看完整路径 →</Link></p>
         
         <div className="ui-grid-3">
-          {/* 直接渲染 6 个路径卡片 */}
-          {[
-            { n: '01', t: '剪辑基础', f: '剪辑 · 调色 · 节奏', c: ['剪映', 'PR', '达芬奇'], d: '独立剪辑作品' },
-            { n: '02', t: '拍摄基础', f: '构图 · 运镜 · 灯光', c: ['手机', '相机', '云台'], d: '拍摄素材与成片' },
-            { n: '03', t: '提示词工程', f: '提示词 · 控图逻辑 · 风格调教', c: ['ComfyUI', 'Midjourney', 'LibTV'], d: '风格统一的 AI 图集' },
-            { n: '04', t: 'AI 漫剧全流程', f: '剧本 · 分镜 · 配音 · 合成', c: ['RunningHub', 'LibTV', '剪映'], d: '完整 AI 漫剧成片' },
-            { n: '05', t: '商业实战', f: '需求对接 · 商业交付 · 甲方标准', c: ['全套工具栈', '真实项目'], d: '商业级作品' },
-            { n: '06', t: '作品集与就业', f: '作品集整理 · 求职 · 面试', c: ['作品集', '就业指导'], d: '完整就业作品集' }
-          ].map((item, i) => (
+          {displayPaths.map((item, i) => (
             <Link key={i} href="/paths" className={styles.pathCard}>
               <div className={styles.pathNum}>{item.n}</div>
               <h3 className={styles.pathTitle}>{item.t}</h3>
               <p className={styles.pathFocus}>{item.f}</p>
               <div className={styles.pathChips}>
-                {item.c.map((chip, j) => <span key={j} className={styles.chip}>{chip}</span>)}
+                {item.c.map((chip: string, j: number) => <span key={j} className={styles.chip}>{chip}</span>)}
               </div>
               <div className={styles.pathDeliver}>交付物：<b>{item.d}</b></div>
             </Link>
@@ -66,7 +129,6 @@ export default function Home() {
         <p className="ui-subtitle">按能力维度组织课程，而非按工具堆砌。 <Link href="/modules" style={{ color: 'var(--cyan)' }}>查看完整大纲 →</Link></p>
         
         <div className={styles.bentoGrid}>
-          
           
           {/* 1. 提示词工程 (宽卡) */}
           <div className={`${styles.bentoItem} ${styles.span2}`}>
@@ -147,22 +209,20 @@ export default function Home() {
       {/* 4. 精选工具预览 */}
       <section style={{ marginTop: '80px' }}>
         <div className="ui-badge"><span className="ui-badge-dot"></span>TOOL MATRIX</div>
-        <h2 className="ui-title">精选 <span className="ui-title-gradient">86+</span> AIGC 工具</h2>
+        <h2 className="ui-title">精选 <span className="ui-title-gradient">{totalTools}+</span> AIGC 工具</h2>
         <p className="ui-subtitle">按场景分类，标注免费 / 开源属性。 <Link href="/tools" style={{ color: 'var(--cyan)' }}>进入完整工具库 →</Link></p>
         
         <div className={styles.toolPreviewGrid}>
-          <div className={styles.toolMini}><h4>ChatGPT</h4><p>通用对话与推理</p></div>
-          <div className={styles.toolMini}><h4>ComfyUI</h4><p>节点式图像工作流</p></div>
-          <div className={styles.toolMini}><h4>可灵 AI</h4><p>视频生成与运镜</p></div>
-          <div className={styles.toolMini}><h4>Cursor</h4><p>AI 优先代码编辑器</p></div>
-          <div className={styles.toolMini}><h4>Claude</h4><p>长文档与代码</p></div>
-          <div className={styles.toolMini}><h4>Midjourney</h4><p>高质量视觉生成</p></div>
-          <div className={styles.toolMini}><h4>即梦 AI</h4><p>图生视频上手快</p></div>
-          <div className={styles.toolMini}><h4>Suno</h4><p>文本生成音乐</p></div>
+          {displayTools.map((tool, idx) => (
+            <div key={idx} className={styles.toolMini}>
+              <h4>{tool.name}</h4>
+              <p>{tool.description || '暂无介绍'}</p>
+            </div>
+          ))}
         </div>
       </section>
 
-                  {/* 5. 底部 CTA */}
+      {/* 5. 底部 CTA */}
       <section className={styles.ctaBox}>
         <h2>开始构建你的 AIGC 作品集</h2>
         <p>选择一个阶段，做出第一个可验证的交付物。学习 AIGC 最好的方式，从来不是看完所有教程。创意无线增长，从第一个作品开始。</p>
