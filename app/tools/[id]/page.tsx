@@ -33,7 +33,6 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
   }
 
   return (
-    // 【修改 1】：顶部间距缩小 50%，改为 40px
     <main className="page-container" style={{ paddingTop: '40px', minHeight: '100vh' }}>
       
       {/* 面包屑导航 */}
@@ -43,7 +42,7 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
         <span style={{ color: 'var(--cyan)' }}>{tool.name}</span>
       </div>
 
-      {/* 【修改 2】：删除原来冗长的卡片，将标题、简介、标签和按钮整合到同一区域 */}
+      {/* 顶部标题区 */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '20px', marginBottom: '40px' }}>
         <div>
           <h1 style={{ 
@@ -92,11 +91,11 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
       </div>
 
       {/* 主体：双栏内容区 */}
+      {/* alignItems: 'stretch' 确保左右两栏高度一致 */}
       <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '40px', alignItems: 'stretch' }}>
         
-        {/* 左栏：深度解析 */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '32px', height: '100%' }}>
-          
+        {/* 左栏 */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
           <div className="ui-card" style={{ padding: '32px' }}>
             <h2 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '20px', color: 'var(--text-primary)' }}>📖 工具介绍</h2>
             {tool.full_description ? (
@@ -108,7 +107,7 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
             )}
           </div>
 
-          {/* 【修改 3】：给核心功能卡片加上 flex: 1，它会在垂直方向自动拉伸，底部与右侧完全对齐 */}
+          {/* 左栏底块：flex: 1 自动撑满剩余空间 */}
           <div className="ui-card" style={{ padding: '32px', flex: 1, display: 'flex', flexDirection: 'column' }}>
             <h2 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '20px', color: 'var(--text-primary)' }}>✨ 核心功能</h2>
             {tool.features && tool.features.length > 0 ? (
@@ -125,7 +124,7 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
           </div>
         </div>
 
-        {/* 右栏：相关信息 */}
+        {/* 右栏 */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
           <div className="ui-card" style={{ padding: '24px' }}>
@@ -153,6 +152,16 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
             ) : (
                <p style={{ color: 'var(--text-dim)', fontSize: '14px' }}>暂未提供</p>
             )}
+          </div>
+
+          {/* 【新增块 4】：使用建议，加 flex: 1 自动撑满高度，完美对齐左侧底部 */}
+          <div className="ui-card" style={{ padding: '24px', flex: 1, display: 'flex', flexDirection: 'column' }}>
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 'bold', marginBottom: '16px', color: 'var(--text-primary)' }}>💡 使用建议</h3>
+            <ul style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: 1.8, paddingLeft: '20px', margin: 0, flex: 1 }}>
+              <li>建议搭配科学网络环境访问。</li>
+              <li>请勿输入个人隐私或敏感数据。</li>
+              <li>尝试多轮对话以获取更精准的结果。</li>
+            </ul>
           </div>
 
         </div>
