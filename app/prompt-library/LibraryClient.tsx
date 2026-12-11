@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import styles from './library.module.css'
 import type { PromptCategory, PromptLibraryItem } from './types'
 import { toggleInteraction } from './actions'
@@ -16,8 +16,8 @@ export default function LibraryClient({
   interactions: { prompt_id: number, type: string }[]
   userId: string | null
 }) {
-  const [activeCat, setActiveCat] = useState<number | 'all'>('all')
-  const [expandedCats, setExpandedCats] = useState<number[]>([])
+  const [activeCat, setActiveCat] = useState<string>('all')
+  const [expandedCats, setExpandedCats] = useState<string[]>([])
   const [copiedId, setCopiedId] = useState<number | null>(null)
   
   const [userActions, setUserActions] = useState<{ [key: number]: { liked: boolean, collected: boolean } }>(() => {
@@ -36,24 +36,21 @@ export default function LibraryClient({
     return map
   })
 
-  // 【终极过滤】：只要名字里包含这几个字，就给老子显示出来！彻底忽略 ID 错误
+  // 【绝杀】完全从数据中提取真实分类，不管数据库表了！
+  const tree = useMemo(() => {
+    const map: { [parent: string]: Set<string> } = {}
+    initialPrompts.forEach(p => {
+      const parent = p.tags?.[0]?.trim() || '未分类'
+      const child = p.category?.trim() || parent
+      if (!map[parent]) map[parent] = new Set()
+      map[parent].add(child)
+    })
+    return map
+  }, [initialPrompts])
+
   const filteredPrompts = initialPrompts.filter((p) => {
     if (activeCat === 'all') return p.likes > 5000
-    
-    const activeCategory = categories.find(c => c.id === activeCat)
-    if (!activeCategory) return false
-
-    const catName = activeCategory.name.trim()
-
-    // 1. 点父类（大分类）：只要数据的 tags 或 category 包含父类名字，就显示
-    if (!activeCategory.parent_id) {
-      return (p.tags && p.tags.some(t => t && t.includes(catName))) || 
-             (p.category && p.category.includes(catName))
-    }
-
-    // 2. 点子类（小分类）：只要数据的 category 或 title 包含子类名字，就显示
-    return (p.category && p.category.includes(catName)) || 
-           (p.title && p.title.includes(catName))
+    return (p.tags?.[0]?.trim() === activeCat) || (p.category?.trim() === activeCat)
   })
 
   const handleCopy = async (id: number, content: string) => {
@@ -80,7 +77,7 @@ export default function LibraryClient({
     await toggleInteraction(id, type)
   }
 
-  const toggleExpand = (id: number) => {
+  const toggleExpand = (id: string) => {
     setExpandedCats((prev) =>
       prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
     )
@@ -100,8 +97,6 @@ export default function LibraryClient({
     return '📁'
   }
 
-  const roots = categories.filter((c) => !c.parent_id)
-
   return (
     <div className={styles.layoutContainer}>
       <aside className={styles.sidebar}>
@@ -116,27 +111,24 @@ export default function LibraryClient({
             </div>
           </li>
 
-          {roots.map((root) => {
-            const children = categories.filter((c) => c.parent_id === root.id)
-            if (children.length === 0) return null
-            const isExpanded = expandedCats.includes(root.id)
-
+          {Object.keys(tree).map((rootName) => {
+            const isExpanded = expandedCats.includes(rootName)
             return (
-              <li key={root.id} style={{ marginBottom: '8px' }}>
-                <div onClick={() => toggleExpand(root.id)} className={styles.menuItem} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <li key={rootName} style={{ marginBottom: '8px' }}>
+                <div onClick={() => toggleExpand(rootName)} className={styles.menuItem} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span>{getIcon(root.name)}</span>
-                    {root.name}
+                    <span>{getIcon(rootName)}</span>
+                    {rootName}
                   </span>
                   <span style={{ fontSize: '12px', color: 'var(--cyan)', transition: 'transform 0.3s ease', transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)' }}>▶</span>
                 </div>
                 
                 {isExpanded && (
                   <ul style={{ listStyle: 'none', padding: '0 0 0 32px', marginTop: '4px' }}>
-                    {children.map((child) => (
-                      <li key={child.id}>
-                        <div onClick={() => setActiveCat(child.id)} className={`${styles.menuItem} ${activeCat === child.id ? styles.menuItemActive : ''}`} style={{ fontSize: '13px', padding: '8px 12px' }}>
-                          {child.name}
+                    {Array.from(tree[rootName]).map((childName) => (
+                      <li key={childName}>
+                        <div onClick={() => setActiveCat(childName)} className={`${styles.menuItem} ${activeCat === childName ? styles.menuItemActive : ''}`} style={{ fontSize: '13px', padding: '8px 12px' }}>
+                          {childName}
                         </div>
                       </li>
                     ))}
