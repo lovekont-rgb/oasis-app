@@ -36,10 +36,24 @@ export default function LibraryClient({
     return map
   })
 
-  // 精选推荐展示大于 5000 的，其余展示对应分类 ID 的
+  // 【终极过滤】：只要名字里包含这几个字，就给老子显示出来！彻底忽略 ID 错误
   const filteredPrompts = initialPrompts.filter((p) => {
     if (activeCat === 'all') return p.likes > 5000
-    return p.category_id === activeCat
+    
+    const activeCategory = categories.find(c => c.id === activeCat)
+    if (!activeCategory) return false
+
+    const catName = activeCategory.name.trim()
+
+    // 1. 点父类（大分类）：只要数据的 tags 或 category 包含父类名字，就显示
+    if (!activeCategory.parent_id) {
+      return (p.tags && p.tags.some(t => t && t.includes(catName))) || 
+             (p.category && p.category.includes(catName))
+    }
+
+    // 2. 点子类（小分类）：只要数据的 category 或 title 包含子类名字，就显示
+    return (p.category && p.category.includes(catName)) || 
+           (p.title && p.title.includes(catName))
   })
 
   const handleCopy = async (id: number, content: string) => {
