@@ -36,37 +36,10 @@ export default function LibraryClient({
     return map
   })
 
-  // 【终极过滤逻辑】彻底解决 ID 错乱或空格问题！
+  // 【严格匹配】：只认 category_id，不搞任何模糊匹配。如果挂错了 ID，就会是空的。
   const filteredPrompts = initialPrompts.filter((p) => {
     if (activeCat === 'all') return p.likes > 5000
-    
-    const activeCategory = categories.find(c => c.id === activeCat)
-    if (!activeCategory) return false
-
-    const activeName = activeCategory.name.trim()
-
-    // 1. 只要 ID 对上，直接显示
-    if (p.category_id === activeCat) return true
-
-    // 2. 只要数据的分类名字，或者标签里包含这个分类名，直接显示
-    if (p.category && p.category.includes(activeName)) return true
-    if (p.tags && p.tags.some(t => t && t.includes(activeName))) return true
-
-    // 3. 如果点击的是子类（比如点 AI画图 下面的 AI画图），只要数据带有父类的标签也显示
-    if (activeCategory.parent_id) {
-      const parentName = categories.find(c => c.id === activeCategory.parent_id)?.name.trim()
-      if (parentName && p.tags && p.tags.some(t => t && t.includes(parentName))) {
-        return true
-      }
-    }
-
-    // 4. 如果点击的是父类，把它底下所有子类包含的数据全拉出来
-    if (!activeCategory.parent_id) {
-      const childIds = categories.filter(c => c.parent_id === activeCategory.id).map(c => c.id)
-      if (childIds.includes(p.category_id || -1)) return true
-    }
-
-    return false
+    return p.category_id === activeCat
   })
 
   const handleCopy = async (id: number, content: string) => {
@@ -100,13 +73,13 @@ export default function LibraryClient({
   }
 
   const getIcon = (name: string) => {
-    if (name.includes('画图') || name.includes('图片')) return '🎨'
+    if (name.includes('画图')) return '🎨'
     if (name.includes('文案') || name.includes('写作')) return '✍️'
-    if (name.includes('科研') || name.includes('学术')) return '🔬'
-    if (name.includes('代码') || name.includes('开发')) return '💻'
-    if (name.includes('娱乐') || name.includes('休闲')) return '🎮'
-    if (name.includes('语言') || name.includes('学习')) return '🌍'
-    if (name.includes('学业') || name.includes('辅导')) return '🎓'
+    if (name.includes('科研')) return '🔬'
+    if (name.includes('代码')) return '💻'
+    if (name.includes('娱乐')) return '🎮'
+    if (name.includes('语言')) return '🌍'
+    if (name.includes('学业')) return '🎓'
     if (name.includes('教师')) return '🧑‍🏫'
     if (name.includes('Office')) return '📊'
     if (name.includes('礼物')) return '🎁'
@@ -149,7 +122,7 @@ export default function LibraryClient({
                     {children.map((child) => (
                       <li key={child.id}>
                         <div onClick={() => setActiveCat(child.id)} className={`${styles.menuItem} ${activeCat === child.id ? styles.menuItemActive : ''}`} style={{ fontSize: '13px', padding: '8px 12px' }}>
-                          {child.name}
+                          {child.name} (ID: {child.id})
                         </div>
                       </li>
                     ))}
@@ -162,6 +135,22 @@ export default function LibraryClient({
       </aside>
 
       <div style={{ flex: 1, minWidth: 0, width: '100%' }}>
+        
+        {/* 调试信息面板：直接打在屏幕上 */}
+        <div style={{ background: '#111', border: '1px solid red', color: '#0f0', padding: 15, marginBottom: 20, fontSize: 13, fontFamily: 'monospace', overflow: 'auto', maxHeight: 200 }}>
+          <p>🔍 调试面板：</p>
+          <p>数据库总数据量：{initialPrompts.length} 条</p>
+          <p>当前选中的分类 ID (activeCat)：{activeCat}</p>
+          <p>过滤后的数据量：{filteredPrompts.length} 条</p>
+          <hr style={{borderColor: '#333', margin: '10px 0'}}/>
+          <p>数据库前 3 条真实数据：</p>
+          {initialPrompts.slice(0, 3).map(p => (
+            <div key={p.id}>
+              ID: {p.id} | 分类ID (category_id): {p.category_id} | 分类名: {p.category} | 标题: {p.title}
+            </div>
+          ))}
+        </div>
+
         <div className={styles.masonryGrid}>
           {filteredPrompts.map((prompt) => {
             const acts = userActions[prompt.id] || { liked: false, collected: false }
