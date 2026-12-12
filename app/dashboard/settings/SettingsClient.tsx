@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image'
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -138,8 +139,7 @@ export default function SettingsClient({ initialUser, initialProfile }: { initia
         
         <div style={{ display: 'flex', alignItems: 'center', gap: 20, marginBottom: 20 }}>
           <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', overflow: 'hidden', display: 'grid', placeItems: 'center', color: '#fff', fontSize: 24, fontWeight: 'bold' }}>
-            {avatarUrl ? <img src={avatarUrl} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (username.charAt(0).toUpperCase() || 'U')}
-          </div>
+{avatarUrl ? <Image src={avatarUrl} alt="avatar" width={64} height={64} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (username.charAt(0).toUpperCase() || 'U')}          </div>
           <div>
             <label style={{ padding: '8px 16px', borderRadius: 100, border: '1px solid var(--cyan)', color: 'var(--cyan)', fontSize: 13, cursor: 'pointer', display: 'inline-block' }}>
               {uploading ? '上传中…' : '更换头像'}

@@ -1,3 +1,4 @@
+import Image from 'next/image' // 👈 新增导入
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
@@ -56,8 +57,13 @@ export default async function PortfolioDetailPage({ params }: { params: Promise<
             <Link href={`/portfolio/author/${authorLink}`} style={{ textDecoration: 'none', display: 'block' }}>
               <div style={{ width: 80, height: 80, borderRadius: '50%', margin: '0 auto 16px', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', overflow: 'hidden', display: 'grid', placeItems: 'center', fontSize: 32, fontWeight: 'bold', color: '#fff' }}>
                 {authorAvatar ? (
-                  <img src={authorAvatar} alt={authorName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                ) : (
+<Image 
+  src={authorAvatar} 
+  alt={authorName} 
+  width={80} 
+  height={80} 
+  style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+/>                ) : (
                   authorInitial
                 )}
               </div>

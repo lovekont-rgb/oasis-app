@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useMemo } from 'react'
+import Image from 'next/image' // 👈 新增导入
+import { useState, useMemo } from 'react'
 import styles from './library.module.css'
 import type { PromptCategory, PromptLibraryItem } from './types'
 import { toggleInteraction } from './actions'
@@ -170,8 +172,14 @@ export default function LibraryClient({
               <div key={prompt.id} className={styles.card}>
                 {prompt.image_url && (
                   <div className={styles.imageWrapper}>
-                    <img src={prompt.image_url} alt={prompt.title} className={styles.cardImage} />
-                  </div>
+<Image 
+  src={prompt.image_url} 
+  alt={prompt.title} 
+  width={500} 
+  height={300} 
+  className={styles.cardImage} 
+  style={{ width: '100%', height: 'auto' }} 
+/>                  </div>
                 )}
                 <div className={styles.cardContent}>
                   <div className={styles.cardTags}>

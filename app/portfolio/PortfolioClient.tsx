@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image' // 👈 新增导入
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -140,8 +141,13 @@ export default function PortfolioClient({
                 style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '100%', cursor: 'pointer' }}
               >
                 <div style={{ position: 'relative', paddingTop: '65%', background: 'var(--bg-void)' }}>
-                  <img src={item.cover_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'} alt={item.title} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-                </div>
+<Image 
+  src={item.cover_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'} 
+  alt={item.title} 
+  fill 
+  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+  style={{ objectFit: 'cover' }} 
+/>                </div>
 
                 <div style={{ padding: '20px 20px 16px 20px', display: 'flex', flexDirection: 'column', flex: 1 }}>
                   <h3 style={{ fontSize: 18, fontFamily: 'Syne, sans-serif', fontWeight: 700, marginBottom: 8, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -161,8 +167,13 @@ export default function PortfolioClient({
                     >
                       <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', overflow: 'hidden', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 'bold', color: '#fff' }}>
                         {item.author_avatar ? (
-                          <img src={item.author_avatar} alt={item.author_name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        ) : (
+<Image 
+  src={item.author_avatar} 
+  alt={item.author_name} 
+  width={28} 
+  height={28} 
+  style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+/>                        ) : (
                           item.author_name?.charAt(0).toUpperCase() || 'U'
                         )}
                       </div>
