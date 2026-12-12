@@ -6,8 +6,14 @@ export const instant = false
 export default async function ModulesPage() {
   const supabase = await createClient()
   
-  const { data: groups } = await supabase.from('course_groups').select('*').order('sort_order')
+  // 强行拉取 12 大模块
+  const { data: groups, error } = await supabase.from('course_groups').select('*').order('sort_order')
+  // 拉取课程做数量统计
   const { data: courses } = await supabase.from('courses').select('id, group_id')
+
+  if (error) {
+    return <div style={{ padding: 40 }}>读取数据失败：{error.message}</div>
+  }
 
   return (
     <main className="page-container">
@@ -16,10 +22,9 @@ export default async function ModulesPage() {
         按能力组织， <span className="ui-title-gradient">不按工具堆砌</span>
       </h1>
       <p className="ui-subtitle">
-        精选 12 个核心能力模块，涵盖从提示词工程到 AI 智能体自动化的完整链路。选择你的方向，开始系统化学习。
+        精选 12 个核心能力模块，涵盖从提示词工程到 AI 智能体自动化的完整链路。
       </p>
 
-      {/* 👈 改成了 ui-grid-3，一行三个 */}
       <div className="ui-grid-3" style={{ marginTop: '48px' }}>
         {groups?.map((group, index) => {
           const count = courses?.filter(c => c.group_id === group.id).length || 0
@@ -31,13 +36,11 @@ export default async function ModulesPage() {
               className="ui-card" 
               style={{ padding: '32px', display: 'flex', flexDirection: 'column', textDecoration: 'none', position: 'relative', overflow: 'hidden' }}
             >
-              {/* 背景大数字水印 */}
               <div style={{ position: 'absolute', right: '-10px', bottom: '-15px', fontSize: '120px', fontWeight: 900, fontFamily: 'Orbitron, sans-serif', color: 'rgba(255, 255, 255, 0.02)', lineHeight: 1, pointerEvents: 'none' }}>
                 {String(index + 1).padStart(2, '0')}
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px', zIndex: 1 }}>
-                {/* 👈 图标缩小，改为发光圆角框 */}
                 <div style={{ width: 48, height: 48, borderRadius: 12, background: 'rgba(0, 212, 255, 0.08)', display: 'grid', placeItems: 'center', color: 'var(--cyan)', fontSize: '22px', border: '1px solid rgba(0,212,255,0.2)' }}>
                   {group.icon}
                 </div>
