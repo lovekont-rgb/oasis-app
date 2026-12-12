@@ -12,6 +12,7 @@ export async function createCourse(formData: FormData) {
     description: formData.get('description') as string,
     detailed_description: formData.get('detailed_description') as string,
     prereq: formData.get('prereq') as string,
+    access_level: formData.get('access_level') as string || 'public', // 👈 新增
     syllabus: (formData.get('syllabus') as string).split('\n').filter(s => s.trim() !== ''),
     chips: (formData.get('chips') as string).split(/[,，]/).map(c => c.trim()).filter(c => c !== ''),
     chapters: JSON.parse(formData.get('chapters') as string || '[]')
@@ -34,6 +35,7 @@ export async function updateCourse(id: number, formData: FormData) {
     description: formData.get('description') as string,
     detailed_description: formData.get('detailed_description') as string,
     prereq: formData.get('prereq') as string,
+    access_level: formData.get('access_level') as string || 'public', // 👈 新增
     syllabus: (formData.get('syllabus') as string).split('\n').filter(s => s.trim() !== ''),
     chips: (formData.get('chips') as string).split(/[,，]/).map(c => c.trim()).filter(c => c !== ''),
     chapters: JSON.parse(formData.get('chapters') as string || '[]')

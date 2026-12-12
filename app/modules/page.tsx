@@ -6,6 +6,10 @@ export const instant = false
 
 export default async function ModulesPage() {
   const supabase = await createClient()
+  
+  // 获取当前登录用户
+  const { data: { user } } = await supabase.auth.getUser()
+
   // 去数据库拉取数据
   const { data: modulesData } = await supabase.from('courses').select('*').order('id')
 
@@ -20,36 +24,45 @@ export default async function ModulesPage() {
       </p>
 
       <div className="ui-grid-2">
-        {modulesData?.map((mod) => (
-          // 👈 注意这里：把 div 换成了 Link，并加上了 href
-          <Link href={`/modules/${mod.id}`} key={mod.id} className="ui-card" style={{ display: 'flex', flexDirection: 'column', textDecoration: 'none' }}>
-            
-            <div className={styles.cardTop}>
-              <h2>{mod.title}</h2>
-              <div className={styles.iconBox}>{mod.icon}</div>
-            </div>
-            
-            <div className={styles.meta}>{mod.meta}</div>
-            <p className={styles.desc}>{mod.description}</p>
-            
-            <ul className={styles.syllabus}>
-              {mod.syllabus.map((item: string, i: number) => (
-                <li key={i}>
-                  <span className={styles.number}>{String(i + 1).padStart(2, '0')}</span>
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-            
-            <div className={styles.prereq}>先修：<b>{mod.prereq}</b></div>
-            
-            <div className={styles.chips}>
-              {mod.chips.map((chip: string, i: number) => (
-                <span key={i} className={styles.chip}>{chip}</span>
-              ))}
-            </div>
-          </Link> // 👈 注意这里：闭合标签也必须是 Link
-        ))}
+        {modulesData?.map((mod) => {
+          // 判断是否锁定
+          const isLocked = mod.access_level !== 'public' && !user
+
+          return (
+            <Link href={`/modules/${mod.id}`} key={mod.id} className="ui-card" style={{ display: 'flex', flexDirection: 'column', textDecoration: 'none', position: 'relative' }}>
+              
+              {/* 锁图标 */}
+              {isLocked && (
+                <div style={{ position: 'absolute', top: 24, right: 24, fontSize: '20px' }}>🔒</div>
+              )}
+
+              <div className={styles.cardTop}>
+                <h2>{mod.title}</h2>
+                <div className={styles.iconBox}>{mod.icon}</div>
+              </div>
+              
+              <div className={styles.meta}>{mod.meta}</div>
+              <p className={styles.desc}>{mod.description}</p>
+              
+              <ul className={styles.syllabus}>
+                {mod.syllabus.map((item: string, i: number) => (
+                  <li key={i}>
+                    <span className={styles.number}>{String(i + 1).padStart(2, '0')}</span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+              
+              <div className={styles.prereq}>先修：<b>{mod.prereq}</b></div>
+              
+              <div className={styles.chips}>
+                {mod.chips.map((chip: string, i: number) => (
+                  <span key={i} className={styles.chip}>{chip}</span>
+                ))}
+              </div>
+            </Link>
+          )
+        })}
       </div>
 
       <div className={styles.ctaGroup}>
