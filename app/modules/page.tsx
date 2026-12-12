@@ -24,16 +24,28 @@ export default async function ModulesPage() {
       </p>
 
       <div className="ui-grid-2">
-        {modulesData?.map((mod) => {
+                {modulesData?.map((mod) => {
           // 判断是否锁定
           const isLocked = mod.access_level !== 'public' && !user
+          // 根据不同权限设定线的颜色
+          const lockColor = mod.access_level === 'logged_in' ? 'var(--cyan)' : mod.access_level === 'advanced' ? 'var(--violet)' : 'var(--warn)'
 
           return (
             <Link href={`/modules/${mod.id}`} key={mod.id} className="ui-card" style={{ display: 'flex', flexDirection: 'column', textDecoration: 'none', position: 'relative' }}>
               
-              {/* 锁图标 */}
+              {/* 极简 SVG 锁图标 */}
               {isLocked && (
-                <div style={{ position: 'absolute', top: 24, right: 24, fontSize: '20px' }}>🔒</div>
+                <div style={{ 
+                  position: 'absolute', top: 24, right: 24, 
+                  padding: '6px', borderRadius: '50%', 
+                  background: 'rgba(0,0,0,0.4)', border: `1px solid ${lockColor}`,
+                  display: 'grid', placeItems: 'center' 
+                }}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={lockColor} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                  </svg>
+                </div>
               )}
 
               <div className={styles.cardTop}>

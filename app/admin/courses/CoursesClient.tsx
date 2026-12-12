@@ -180,10 +180,10 @@ export default function CoursesClient({ initialCourses }: { initialCourses: any[
             ))}
           </div>
           <select name="access_level" defaultValue={formData.access_level || 'public'} style={{ ...inputStyle, cursor: 'pointer' }}>
-            <option value="public">🌍 公开课（所有人可见）</option>
-            <option value="logged_in">🔑 注册课（需登录可见）</option>
-            <option value="advanced">🏆 进阶课（需产出解锁）</option>
-            <option value="private">🔒 内部课（仅管理员）</option>
+            <option value="public">Public - 公开课（所有人可见）</option>
+            <option value="logged_in">Logged In - 注册课（需登录可见）</option>
+            <option value="advanced">Advanced - 进阶课（需产出解锁）</option>
+            <option value="private">Private - 内部课（仅管理员）</option>
           </select>
           <input name="prereq" defaultValue={formData.prereq} placeholder="先修要求" required style={inputStyle} />
           <input name="prereq" defaultValue={formData.prereq} placeholder="先修要求" required style={inputStyle} />
