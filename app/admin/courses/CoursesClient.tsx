@@ -5,8 +5,7 @@ import { useRouter } from 'next/navigation'
 import { createCourse, updateCourse, deleteCourseAction } from './actions'
 import { createClient } from '@/lib/supabase/client' // 👈 引入客户端
 
-export default function CoursesClient({ initialCourses }: { initialCourses: any[] }) {
-  const formRef = useRef<HTMLFormElement>(null)
+export default function CoursesClient({ initialCourses, groups }: { initialCourses: any[], groups: any[] }) {  const formRef = useRef<HTMLFormElement>(null)
   const router = useRouter()
   const supabase = createClient()
   
@@ -21,8 +20,9 @@ export default function CoursesClient({ initialCourses }: { initialCourses: any[
     setEditingId(course.id)
     setFormData({
       ...course,
-      syllabus: course.syllabus.join('\n'),
-      chips: course.chips.join(', '),
+      syllabus: course.syllabus?.join('\n') || '',
+      chips: course.chips?.join(', ') || '',
+      group_id: course.group_id || ''
     })
     setChapters(course.chapters || [])
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -114,8 +114,11 @@ export default function CoursesClient({ initialCourses }: { initialCourses: any[
             <input name="title" defaultValue={formData.title} placeholder="课程名称" required style={{ ...inputStyle, flex: 1 }} />
             <input name="icon" defaultValue={formData.icon} placeholder="图标" required style={{ ...inputStyle, width: '80px', textAlign: 'center' }} />
           </div>
-          <input name="meta" defaultValue={formData.meta} placeholder="课时/标签" required style={inputStyle} />
-          <textarea name="description" defaultValue={formData.description} placeholder="简短介绍..." required rows={2} style={{ ...inputStyle, resize: 'vertical' }} />
+          <select name="group_id" defaultValue={formData.group_id || ''} required style={{ ...inputStyle, cursor: 'pointer' }}>
+            <option value="">-- 选择所属大模块 --</option>
+            {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+          </select>
+          <input name="meta" defaultValue={formData.meta} placeholder="课时/标签" required style={inputStyle} />          <textarea name="description" defaultValue={formData.description} placeholder="简短介绍..." required rows={2} style={{ ...inputStyle, resize: 'vertical' }} />
           <textarea name="detailed_description" defaultValue={formData.detailed_description} placeholder="详细介绍..." rows={3} style={{ ...inputStyle, resize: 'vertical' }} />
           <textarea name="syllabus" defaultValue={formData.syllabus} placeholder="核心大纲 (每行一条)" required rows={3} style={{ ...inputStyle, resize: 'vertical' }} />
           
@@ -146,32 +149,34 @@ export default function CoursesClient({ initialCourses }: { initialCourses: any[
                   </button>
                 </div>
                 
-                {chap.lessons.map((lesson: any, lIdx: number) => (
+                                {chap.lessons.map((lesson: any, lIdx: number) => (
                   <div key={lIdx} style={{ marginLeft: '16px', marginBottom: '8px', padding: '8px', background: 'rgba(255,255,255,0.05)', borderRadius: '4px' }}>
-                    {/* 小节标题与删除按钮 */}
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '4px' }}>
-                      <input 
-                        value={lesson.title} 
-                        onChange={(e) => { const n = [...chapters]; n[cIdx].lessons[lIdx].title = e.target.value; setChapters(n); }}
-                        placeholder="课时标题" 
-                        style={{ ...inputStyle, marginBottom: 0, flex: 1, fontSize: '12px' }} 
-                      />
-                      <button 
-                        type="button" 
-                        onClick={() => deleteLesson(cIdx, lIdx)} 
-                        style={{ padding: '0 10px', height: '36px', background: 'transparent', border: '1px solid #ff4444', color: '#ff4444', borderRadius: '6px', cursor: 'pointer', fontSize: '12px' }}
-                      >
-                        删除节
-                      </button>
+                      <input value={lesson.title} onChange={(e) => { const n = [...chapters]; n[cIdx].lessons[lIdx].title = e.target.value; setChapters(n); }} placeholder="课时标题" style={{ ...inputStyle, marginBottom: 0, flex: 1, fontSize: '12px' }} />
+                      <select value={lesson.type} onChange={(e) => { const n = [...chapters]; n[cIdx].lessons[lIdx].type = e.target.value; n[cIdx].lessons[lIdx].url = ''; n[cIdx].lessons[lIdx].content = ''; setChapters(n); }} style={{ ...inputStyle, width: '100px', marginBottom: 0, fontSize: '12px' }}>
+                        <option value="video">视频</option>
+                        <option value="doc">文档/PDF</option>
+                        <option value="article">图文专栏</option>
+                      </select>
+                      <button type="button" onClick={() => deleteLesson(cIdx, lIdx)} style={{ padding: '0 10px', height: '36px', background: 'transparent', border: '1px solid #ff4444', color: '#ff4444', borderRadius: '6px', cursor: 'pointer', fontSize: '12px' }}>删除节</button>
                     </div>
 
-                    {/* 上传控件 */}
-                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                      <input type="file" accept={lesson.type === 'video' ? 'video/*' : '.pdf,.doc,.docx'} onChange={(e) => handleFileUpload(e, cIdx, lIdx, lesson.type)} style={{ fontSize: '11px', flex: 1 }} />
-                      <span style={{ fontSize: '11px', color: 'var(--cyan)', maxWidth: '100px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {lesson.url ? '已上传 ✓' : '未上传'}
-                      </span>
-                    </div>
+                    {lesson.type === 'article' ? (
+                      <textarea 
+                        value={lesson.content || ''} 
+                        onChange={(e) => { const n = [...chapters]; n[cIdx].lessons[lIdx].content = e.target.value; setChapters(n); }}
+                        placeholder="在此输入图文专栏内容（支持 Markdown）" 
+                        rows={6}
+                        style={{ ...inputStyle, marginBottom: 0, fontSize: '12px', resize: 'vertical' }} 
+                      />
+                    ) : (
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                        <input type="file" accept={lesson.type === 'video' ? 'video/*' : '.pdf,.doc,.docx'} onChange={(e) => handleFileUpload(e, cIdx, lIdx, lesson.type as any)} style={{ fontSize: '11px', flex: 1 }} />
+                        <span style={{ fontSize: '11px', color: 'var(--cyan)', maxWidth: '100px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {lesson.url ? '已上传 ✓' : '未上传'}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 ))}
                 

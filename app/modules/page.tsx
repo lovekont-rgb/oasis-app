@@ -1,55 +1,15 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
-import styles from './modules.module.css'
 
 export const instant = false
 
 export default async function ModulesPage() {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  // 去数据库拉取数据
-  const { data: modulesData } = await supabase.from('courses').select('*').order('id')
-
-  // 统一的标签渲染逻辑（纯中文）
-  const renderAccessTag = (level: string) => {
-    let text = '公开课'
-    let color = 'var(--green)'      // 绿色：公开
-    let bg = 'rgba(60, 220, 140, 0.05)'
-
-    if (level === 'logged_in') {
-      text = '普通用户课' // 👈 修改了这里
-      color = 'var(--cyan)'         // 青色：需登录
-      bg = 'rgba(0, 212, 255, 0.05)'
-    } else if (level === 'advanced') {
-      text = '进阶课'
-      color = 'var(--violet)'       // 紫色：进阶
-      bg = 'rgba(123, 97, 255, 0.05)'
-    } else if (level === 'private') {
-      text = '内部课'
-      color = 'var(--warn)'         // 黄色：内部
-      bg = 'rgba(255, 180, 60, 0.05)'
-    }
-
-    return (
-      <span style={{
-        fontSize: '11px',
-        padding: '2px 10px',
-        borderRadius: '100px',
-        border: `1px solid ${color}`,
-        color: color,
-        background: bg,
-        letterSpacing: '0.05em',
-        fontWeight: 600,
-        whiteSpace: 'nowrap',
-        display: 'inline-flex',
-        alignItems: 'center',
-        marginTop: '2px'
-      }}>
-        {text}
-      </span>
-    )
-  }
+  
+  // 查询所有大模块
+  const { data: groups } = await supabase.from('course_groups').select('*').order('sort_order')
+  // 查询所有课程用于统计
+  const { data: courses } = await supabase.from('courses').select('id, group_id')
 
   return (
     <main className="page-container">
@@ -57,49 +17,26 @@ export default async function ModulesPage() {
       <h1 className="ui-title">
         按能力组织， <span className="ui-title-gradient">不按工具堆砌</span>
       </h1>
-      <p className="ui-subtitle">
-        每个模块包含大纲、课时、先修要求和配套项目。课时为参考值，实际学习节奏因人而异。建议按“学习路径”的阶段顺序推进，但模块之间可以交叉参考。
-      </p>
+      <p className="ui-subtitle">选择你的能力提升方向，进入对应的课程模块。</p>
 
-      <div className="ui-grid-2">
-        {modulesData?.map((mod) => {
-          const level = mod.access_level || 'public'
-
+      <div className="ui-grid-2" style={{ marginTop: '40px' }}>
+        {groups?.map((group) => {
+          const count = courses?.filter(c => c.group_id === group.id).length || 0
+          // 如果为0，也可以展示，告诉用户即将上线
           return (
-            <Link href={`/modules/${mod.id}`} key={mod.id} className="ui-card" style={{ display: 'flex', flexDirection: 'column', textDecoration: 'none' }}>
-              
-              <div className={styles.cardTop} style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: '12px', marginBottom: '16px' }}>
-                <h2 style={{ margin: 0 }}>{mod.title}</h2>
-                {renderAccessTag(level)}
+            <Link key={group.id} href={`/modules/group/${group.id}`} className="ui-card" style={{ padding: '32px', display: 'flex', flexDirection: 'column', textDecoration: 'none', position: 'relative' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
+                <div style={{ width: 48, height: 48, borderRadius: 12, background: 'rgba(0,212,255,0.1)', display: 'grid', placeItems: 'center', color: 'var(--cyan)', fontSize: '24px' }}>{group.icon}</div>
+                <h2 style={{ margin: 0, fontSize: '1.5rem', color: 'var(--text-primary)' }}>{group.name}</h2>
               </div>
-              
-              <div className={styles.meta}>{mod.meta}</div>
-              <p className={styles.desc}>{mod.description}</p>
-              
-              <ul className={styles.syllabus}>
-                {mod.syllabus?.map((item: string, i: number) => (
-                  <li key={i}>
-                    <span className={styles.number}>{String(i + 1).padStart(2, '0')}</span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-              
-              <div className={styles.prereq}>先修：<b>{mod.prereq}</b></div>
-              
-              <div className={styles.chips}>
-                {mod.chips?.map((chip: string, i: number) => (
-                  <span key={i} className={styles.chip}>{chip}</span>
-                ))}
+              <p style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: 1.6, marginBottom: '24px' }}>{group.description}</p>
+              <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '13px', color: 'var(--cyan)' }}>共 {count} 门课程</span>
+                <span style={{ color: 'var(--cyan)' }}>进入模块 →</span>
               </div>
             </Link>
           )
         })}
-      </div>
-
-      <div className={styles.ctaGroup}>
-        <Link href="/prompts" className={styles.btnPrimary}>深入提示词工程 →</Link>
-        <Link href="/projects" className={styles.btnGhost}>查看项目实战</Link>
       </div>
     </main>
   )

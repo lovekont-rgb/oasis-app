@@ -24,8 +24,24 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
   const { data: course } = await supabase.from('courses').select('*').eq('id', courseId).single()
 
   if (!course) notFound()
-  const chapters = course.chapters || []
+  // 👇 新增：查出所属大模块
+  let groupName = '全部课程'
+  let groupId = ''
+  if (course.group_id) {
+    const { data: group } = await supabase.from('course_groups').select('name').eq('id', course.group_id).single()
+    if (group) { groupName = group.name; groupId = course.group_id }
+  }
 
+  return (
+    <main className="page-container">
+      {/* 👇 替换面包屑 */}
+      <div style={{ marginBottom: '24px', fontSize: '14px', color: 'var(--text-secondary)' }}>
+        <Link href="/modules" style={{ color: 'var(--cyan)' }}>课程模块</Link> / 
+        {groupId ? <><Link href={`/modules/group/${groupId}`} style={{ color: 'var(--cyan)', margin: '0 4px' }}>{groupName}</Link> / </> : ' / '} 
+        {course.title}
+      </div>
+  const chapters = course.chapters || []
+  
   return (
     <main className="page-container">
       <div style={{ marginBottom: '24px', fontSize: '14px', color: 'var(--text-secondary)' }}>

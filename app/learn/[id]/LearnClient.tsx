@@ -109,8 +109,7 @@ export default function LearnClient({ courseId, course, initialChapter = 0, init
                     }}
                   >
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                      <span style={{ fontSize: '10px' }}>{lesson.type === 'video' ? '▶' : '📄'}</span>
-                      {lesson.title}
+                     <span style={{ fontSize: '10px' }}>{lesson.type === 'video' ? '▶' : lesson.type === 'doc' ? '📄' : '📝'}</span>                      {lesson.title}
                     </div>
                     {/* 打勾标识 */}
                     {isDone && <span style={{ color: 'var(--green)', fontSize: '12px' }}>✓</span>}
@@ -124,22 +123,24 @@ export default function LearnClient({ courseId, course, initialChapter = 0, init
 
       {/* 右侧：播放器/文档区 */}
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-        <div style={{ flex: 1, background: '#000', display: 'flex', justifyContent: 'center', alignItems: 'center', position: 'relative' }}>
+                <div style={{ flex: 1, background: '#000', display: 'flex', justifyContent: 'center', alignItems: 'center', position: 'relative', overflowY: 'auto' }}>
           {currentLesson ? (
             currentLesson.type === 'video' ? (
-              <video 
-                src={currentLesson.url} 
-                controls 
-                style={{ width: '100%', maxHeight: '100%', objectFit: 'contain' }} 
-              />
-            ) : (
+              <video src={currentLesson.url} controls style={{ width: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+            ) : currentLesson.type === 'doc' ? (
               <div style={{ textAlign: 'center', color: 'white' }}>
                 <div style={{ fontSize: '64px', marginBottom: '20px' }}>📄</div>
                 <h3 style={{ fontSize: '24px', marginBottom: '16px' }}>{currentLesson.title}</h3>
                 <p style={{ color: 'var(--text-secondary)', marginBottom: '24px' }}>本课时为文档/讲义资料，请在浏览器新窗口打开查看。</p>
-                <a href={currentLesson.url} target="_blank" rel="noreferrer" style={{ padding: '12px 32px', background: 'var(--cyan)', color: '#05070d', borderRadius: '8px', fontWeight: 'bold', textDecoration: 'none' }}>
-                  打开文档链接 ↗
-                </a>
+                <a href={currentLesson.url} target="_blank" rel="noreferrer" style={{ padding: '12px 32px', background: 'var(--cyan)', color: '#05070d', borderRadius: '8px', fontWeight: 'bold', textDecoration: 'none' }}>打开文档链接 ↗</a>
+              </div>
+            ) : (
+              // 👇 图文专栏渲染
+              <div style={{ width: '100%', maxWidth: '800px', padding: '40px', color: 'white', background: '#080b14', minHeight: '100%', textAlign: 'left' }}>
+                <h2 style={{ fontSize: '24px', fontWeight: 'bold', marginBottom: '24px' }}>{currentLesson.title}</h2>
+                <div style={{ lineHeight: 1.8, fontSize: '15px', whiteSpace: 'pre-wrap', color: 'var(--text-secondary)' }}>
+                  {currentLesson.content || '作者暂未填写图文内容。'}
+                </div>
               </div>
             )
           ) : (
