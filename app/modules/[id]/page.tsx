@@ -25,7 +25,6 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
 
   if (!course) notFound()
   
-  // 查出所属大模块（用于面包屑导航）
   let groupName = '全部课程'
   let groupId = ''
   if (course.group_id) {
@@ -41,7 +40,6 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
   return (
     <main className="page-container">
       
-      {/* 面包屑导航 */}
       <div style={{ marginBottom: '24px', fontSize: '14px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
         <Link href="/modules" style={{ color: 'var(--cyan)', textDecoration: 'none' }}>课程模块</Link>
         <span>/</span>
@@ -56,16 +54,18 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
 
       <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '40px', alignItems: 'start' }}>
         
-        {/* 左侧主内容区 */}
         <div>
           <div className="ui-badge"><span className="ui-badge-dot"></span>COURSE DETAILS</div>
-          <h1 className="ui-title" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <span style={{ width: 64, height: 64, borderRadius: 16, background: 'rgba(0,212,255,0.1)', display: 'grid', placeItems: 'center', color: 'var(--cyan)', fontSize: '32px' }}>
+          
+          {/* 👈 标题改为了适中大小，不再是傻大的 clamp */}
+          <h1 style={{ fontSize: '2.2rem', fontWeight: 800, marginBottom: '20px', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <span style={{ width: 48, height: 48, borderRadius: 12, background: 'rgba(0,212,255,0.1)', display: 'grid', placeItems: 'center', color: 'var(--cyan)', fontSize: '24px' }}>
               {course.icon}
             </span>
             {course.title}
           </h1>
-          <p className="ui-subtitle" style={{ maxWidth: '100%', marginBottom: '32px' }}>
+          
+          <p style={{ fontSize: '1.05rem', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '32px' }}>
             {course.description}
           </p>
 
@@ -99,13 +99,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
                         
                         <Link 
                           href={`/learn/${course.id}?c=${cIdx}&l=${lIdx}`}
-                          style={{ 
-                            padding: '6px 16px', borderRadius: '100px', 
-                            background: 'rgba(0, 212, 255, 0.1)', color: 'var(--cyan)', 
-                            border: '1px solid rgba(0, 212, 255, 0.3)', 
-                            textDecoration: 'none', fontSize: '12px', fontWeight: 'bold', whiteSpace: 'nowrap',
-                            transition: '0.3s'
-                          }}
+                          style={{ padding: '6px 16px', borderRadius: '100px', background: 'rgba(0, 212, 255, 0.1)', color: 'var(--cyan)', border: '1px solid rgba(0, 212, 255, 0.3)', textDecoration: 'none', fontSize: '12px', fontWeight: 'bold', whiteSpace: 'nowrap', transition: '0.3s' }}
                         >
                           学习本节课程
                         </Link>
@@ -120,9 +114,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
           </div>
         </div>
 
-        {/* 右侧侧边栏 */}
         <div style={{ position: 'sticky', top: '100px' }}>
-          
           <div className="ui-card" style={{ marginBottom: '24px' }}>
             <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '16px' }}>核心大纲</h3>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '12px' }}>
