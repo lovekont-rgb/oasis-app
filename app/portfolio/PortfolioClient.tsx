@@ -1,7 +1,7 @@
 'use client';
 
-import Image from 'next/image' // 👈 新增导入
 import { useState, useMemo } from 'react';
+import Image from 'next/image' // 👈 新增导入
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';

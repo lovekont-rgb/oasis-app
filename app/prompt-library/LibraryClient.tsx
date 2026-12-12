@@ -2,7 +2,6 @@
 
 import { useState, useMemo } from 'react'
 import Image from 'next/image' // 👈 新增导入
-import { useState, useMemo } from 'react'
 import styles from './library.module.css'
 import type { PromptCategory, PromptLibraryItem } from './types'
 import { toggleInteraction } from './actions'
