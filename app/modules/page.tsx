@@ -6,12 +6,48 @@ export const instant = false
 
 export default async function ModulesPage() {
   const supabase = await createClient()
-  
-  // 获取当前登录用户
   const { data: { user } } = await supabase.auth.getUser()
 
   // 去数据库拉取数据
   const { data: modulesData } = await supabase.from('courses').select('*').order('id')
+
+  // 统一的标签渲染逻辑
+  const renderAccessTag = (level: string) => {
+    let text = 'PUBLIC'
+    let color = 'var(--green)'      // 绿色：公开
+    let bg = 'rgba(60, 220, 140, 0.1)'
+
+    if (level === 'logged_in') {
+      text = 'LOGIN REQ'
+      color = 'var(--cyan)'         // 青色：需登录
+      bg = 'rgba(0, 212, 255, 0.1)'
+    } else if (level === 'advanced') {
+      text = 'ADVANCED'
+      color = 'var(--violet)'       // 紫色：进阶
+      bg = 'rgba(123, 97, 255, 0.1)'
+    } else if (level === 'private') {
+      text = 'PRIVATE'
+      color = 'var(--warn)'         // 黄色：内部
+      bg = 'rgba(255, 180, 60, 0.1)'
+    }
+
+    return (
+      <span style={{
+        fontSize: '10px',
+        padding: '2px 8px',
+        borderRadius: '4px',
+        border: `1px solid ${color}`,
+        color: color,
+        background: bg,
+        fontFamily: 'Orbitron, monospace',
+        letterSpacing: '0.1em',
+        fontWeight: 'bold',
+        whiteSpace: 'nowrap'
+      }}>
+        {text}
+      </span>
+    )
+  }
 
   return (
     <main className="page-container">
@@ -24,32 +60,19 @@ export default async function ModulesPage() {
       </p>
 
       <div className="ui-grid-2">
-                {modulesData?.map((mod) => {
-          // 判断是否锁定
-          const isLocked = mod.access_level !== 'public' && !user
-          // 根据不同权限设定线的颜色
-          const lockColor = mod.access_level === 'logged_in' ? 'var(--cyan)' : mod.access_level === 'advanced' ? 'var(--violet)' : 'var(--warn)'
+        {modulesData?.map((mod) => {
+          // 默认如果没有 access_level 字段，按 public 处理
+          const level = mod.access_level || 'public'
 
           return (
-            <Link href={`/modules/${mod.id}`} key={mod.id} className="ui-card" style={{ display: 'flex', flexDirection: 'column', textDecoration: 'none', position: 'relative' }}>
+            <Link href={`/modules/${mod.id}`} key={mod.id} className="ui-card" style={{ display: 'flex', flexDirection: 'column', textDecoration: 'none' }}>
               
-              {/* 极简 SVG 锁图标 */}
-              {isLocked && (
-                <div style={{ 
-                  position: 'absolute', top: 24, right: 24, 
-                  padding: '6px', borderRadius: '50%', 
-                  background: 'rgba(0,0,0,0.4)', border: `1px solid ${lockColor}`,
-                  display: 'grid', placeItems: 'center' 
-                }}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={lockColor} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                  </svg>
-                </div>
-              )}
-
               <div className={styles.cardTop}>
-                <h2>{mod.title}</h2>
+                {/* 标题与标签的容器，保持在一行 */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                  <h2 style={{ margin: 0 }}>{mod.title}</h2>
+                  {renderAccessTag(level)}
+                </div>
                 <div className={styles.iconBox}>{mod.icon}</div>
               </div>
               
@@ -57,7 +80,7 @@ export default async function ModulesPage() {
               <p className={styles.desc}>{mod.description}</p>
               
               <ul className={styles.syllabus}>
-                {mod.syllabus.map((item: string, i: number) => (
+                {mod.syllabus?.map((item: string, i: number) => (
                   <li key={i}>
                     <span className={styles.number}>{String(i + 1).padStart(2, '0')}</span>
                     <span>{item}</span>
@@ -68,7 +91,7 @@ export default async function ModulesPage() {
               <div className={styles.prereq}>先修：<b>{mod.prereq}</b></div>
               
               <div className={styles.chips}>
-                {mod.chips.map((chip: string, i: number) => (
+                {mod.chips?.map((chip: string, i: number) => (
                   <span key={i} className={styles.chip}>{chip}</span>
                 ))}
               </div>
