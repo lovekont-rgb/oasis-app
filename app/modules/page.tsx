@@ -18,7 +18,7 @@ export default async function ModulesPage() {
     let bg = 'rgba(60, 220, 140, 0.05)'
 
     if (level === 'logged_in') {
-      text = '注册课'
+      text = '普通用户课' // 👈 修改了这里
       color = 'var(--cyan)'         // 青色：需登录
       bg = 'rgba(0, 212, 255, 0.05)'
     } else if (level === 'advanced') {
@@ -35,7 +35,7 @@ export default async function ModulesPage() {
       <span style={{
         fontSize: '11px',
         padding: '2px 10px',
-        borderRadius: '100px', // 胶囊形状
+        borderRadius: '100px',
         border: `1px solid ${color}`,
         color: color,
         background: bg,
@@ -44,7 +44,7 @@ export default async function ModulesPage() {
         whiteSpace: 'nowrap',
         display: 'inline-flex',
         alignItems: 'center',
-        marginTop: '2px' // 微调视觉对齐
+        marginTop: '2px'
       }}>
         {text}
       </span>
@@ -63,13 +63,11 @@ export default async function ModulesPage() {
 
       <div className="ui-grid-2">
         {modulesData?.map((mod) => {
-          // 默认如果没有 access_level 字段，按 public 处理
           const level = mod.access_level || 'public'
 
           return (
             <Link href={`/modules/${mod.id}`} key={mod.id} className="ui-card" style={{ display: 'flex', flexDirection: 'column', textDecoration: 'none' }}>
               
-              {/* 头部：移除了右上角图标，只保留标题和标签 */}
               <div className={styles.cardTop} style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: '12px', marginBottom: '16px' }}>
                 <h2 style={{ margin: 0 }}>{mod.title}</h2>
                 {renderAccessTag(level)}
