@@ -11,38 +11,40 @@ export default async function ModulesPage() {
   // 去数据库拉取数据
   const { data: modulesData } = await supabase.from('courses').select('*').order('id')
 
-  // 统一的标签渲染逻辑
+  // 统一的标签渲染逻辑（纯中文）
   const renderAccessTag = (level: string) => {
-    let text = 'PUBLIC'
+    let text = '公开课'
     let color = 'var(--green)'      // 绿色：公开
-    let bg = 'rgba(60, 220, 140, 0.1)'
+    let bg = 'rgba(60, 220, 140, 0.05)'
 
     if (level === 'logged_in') {
-      text = 'LOGIN REQ'
+      text = '注册课'
       color = 'var(--cyan)'         // 青色：需登录
-      bg = 'rgba(0, 212, 255, 0.1)'
+      bg = 'rgba(0, 212, 255, 0.05)'
     } else if (level === 'advanced') {
-      text = 'ADVANCED'
+      text = '进阶课'
       color = 'var(--violet)'       // 紫色：进阶
-      bg = 'rgba(123, 97, 255, 0.1)'
+      bg = 'rgba(123, 97, 255, 0.05)'
     } else if (level === 'private') {
-      text = 'PRIVATE'
+      text = '内部课'
       color = 'var(--warn)'         // 黄色：内部
-      bg = 'rgba(255, 180, 60, 0.1)'
+      bg = 'rgba(255, 180, 60, 0.05)'
     }
 
     return (
       <span style={{
-        fontSize: '10px',
-        padding: '2px 8px',
-        borderRadius: '4px',
+        fontSize: '11px',
+        padding: '2px 10px',
+        borderRadius: '100px', // 胶囊形状
         border: `1px solid ${color}`,
         color: color,
         background: bg,
-        fontFamily: 'Orbitron, monospace',
-        letterSpacing: '0.1em',
-        fontWeight: 'bold',
-        whiteSpace: 'nowrap'
+        letterSpacing: '0.05em',
+        fontWeight: 600,
+        whiteSpace: 'nowrap',
+        display: 'inline-flex',
+        alignItems: 'center',
+        marginTop: '2px' // 微调视觉对齐
       }}>
         {text}
       </span>
@@ -67,13 +69,10 @@ export default async function ModulesPage() {
           return (
             <Link href={`/modules/${mod.id}`} key={mod.id} className="ui-card" style={{ display: 'flex', flexDirection: 'column', textDecoration: 'none' }}>
               
-              <div className={styles.cardTop}>
-                {/* 标题与标签的容器，保持在一行 */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                  <h2 style={{ margin: 0 }}>{mod.title}</h2>
-                  {renderAccessTag(level)}
-                </div>
-                <div className={styles.iconBox}>{mod.icon}</div>
+              {/* 头部：移除了右上角图标，只保留标题和标签 */}
+              <div className={styles.cardTop} style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: '12px', marginBottom: '16px' }}>
+                <h2 style={{ margin: 0 }}>{mod.title}</h2>
+                {renderAccessTag(level)}
               </div>
               
               <div className={styles.meta}>{mod.meta}</div>
