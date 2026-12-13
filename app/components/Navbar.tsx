@@ -17,7 +17,6 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLDivElement>(null)
-  const searchBtnRef = useRef<HTMLButtonElement>(null) // 👈 新增：搜索按钮的 ref
 
   const [query, setQuery] = useState('')
   const [history, setHistory] = useState<string[]>([])
@@ -55,11 +54,8 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
         setIsDropdownOpen(false)
       }
       
-      // 处理搜索下拉：如果点击不在下拉框内，且不在搜索按钮上，才关闭
-      if (
-        searchRef.current && !searchRef.current.contains(target) &&
-        searchBtnRef.current && !searchBtnRef.current.contains(target)
-      ) {
+      // 处理搜索下拉
+      if (searchRef.current && !searchRef.current.contains(target)) {
         setIsSearchOpen(false)
       }
     }
@@ -134,10 +130,11 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
         </nav>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '20px', zIndex: 2 }}>
-          {/* 👇 修复点：加上 ref 属性 */}
           <button 
-            ref={searchBtnRef}
-            onClick={() => setIsSearchOpen(!isSearchOpen)} 
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsSearchOpen(!isSearchOpen);
+            }} 
             style={{ background: 'none', border: 'none', color: isSearchOpen ? 'var(--cyan)' : 'var(--text-secondary)', fontSize: '14px', cursor: 'pointer', fontWeight: 500, transition: '0.3s' }}
           >
             搜索
@@ -148,7 +145,13 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
           
           {user ? (
             <div style={{ position: 'relative' }} ref={dropdownRef}>
-              <button type="button" onClick={() => setIsDropdownOpen(!isDropdownOpen)} style={{ width: 36, height: 36, borderRadius: '50%', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', border: '2px solid var(--border-subtle)', color: '#fff', fontWeight: 'bold', fontSize: '16px', display: 'grid', placeItems: 'center', cursor: 'pointer', transition: '0.3s', boxShadow: isDropdownOpen ? '0 0 15px rgba(0, 212, 255, 0.4)' : 'none', padding: 0, overflow: 'hidden' }}>
+              <button 
+                type="button" 
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsDropdownOpen(!isDropdownOpen);
+                }} 
+                style={{ width: 36, height: 36, borderRadius: '50%', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', border: '2px solid var(--border-subtle)', color: '#fff', fontWeight: 'bold', fontSize: '16px', display: 'grid', placeItems: 'center', cursor: 'pointer', transition: '0.3s', boxShadow: isDropdownOpen ? '0 0 15px rgba(0, 212, 255, 0.4)' : 'none', padding: 0, overflow: 'hidden' }}>
                 {avatarUrl ? <img src={avatarUrl} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : avatarLetter}
               </button>
               {isDropdownOpen && (
@@ -157,10 +160,10 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
                     <p style={{ fontSize: '12px', color: 'var(--text-dim)', margin: 0 }}>{displayName}</p>
                     <p style={{ fontSize: '12px', color: 'var(--text-primary)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.email}</p>
                   </div>
-                  <Link href="/dashboard" className="dropdown-item" style={{ padding: '10px 12px', fontSize: '14px', color: 'var(--text-secondary)', textDecoration: 'none', borderRadius: '6px' }}>💼 个人创作中心</Link>
-                  <Link href="/notifications" className="dropdown-item" style={{ padding: '10px 12px', fontSize: '14px', color: 'var(--text-secondary)', textDecoration: 'none', borderRadius: '6px' }}>🔔 消息中心</Link>
-                  {isSuperOrAdmin && <Link href="/admin" className="dropdown-item" style={{ padding: '10px 12px', fontSize: '14px', color: '#ffd700', textDecoration: 'none', borderRadius: '6px', background: 'rgba(255, 215, 0, 0.05)' }}>👑 后台管理系统</Link>}
-                  <button onClick={handleLogout} className="dropdown-item" style={{ padding: '10px 12px', fontSize: '14px', color: '#ff4444', background: 'transparent', border: 'none', borderRadius: '6px', textAlign: 'left', cursor: 'pointer' }}>🚪 退出登录</button>
+                  <Link href="/dashboard" className="dropdown-item" style={{ padding: '10px 12px', fontSize: '14px', color: 'var(--text-secondary)', textDecoration: 'none', borderRadius: '6px' }}>个人创作中心</Link>
+                  <Link href="/notifications" className="dropdown-item" style={{ padding: '10px 12px', fontSize: '14px', color: 'var(--text-secondary)', textDecoration: 'none', borderRadius: '6px' }}>消息中心</Link>
+                  {isSuperOrAdmin && <Link href="/admin" className="dropdown-item" style={{ padding: '10px 12px', fontSize: '14px', color: '#ffd700', textDecoration: 'none', borderRadius: '6px', background: 'rgba(255, 215, 0, 0.05)' }}>后台管理系统</Link>}
+                  <button onClick={handleLogout} className="dropdown-item" style={{ padding: '10px 12px', fontSize: '14px', color: '#ff4444', background: 'transparent', border: 'none', borderRadius: '6px', textAlign: 'left', cursor: 'pointer' }}>退出登录</button>
                 </div>
               )}
             </div>
@@ -173,7 +176,11 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
         </div>
 
         {isSearchOpen && (
-          <div ref={searchRef} style={{ position: 'absolute', top: '100%', left: 0, right: 0, padding: '20px 24px', background: 'var(--nav-bg)', backdropFilter: 'blur(20px)', borderBottom: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', alignItems: 'center', boxShadow: '0 10px 30px rgba(0,0,0,0.5)', animation: 'fadeInDown 0.3s ease' }}>
+          <div 
+            ref={searchRef} 
+            onClick={(e) => e.stopPropagation()}
+            style={{ position: 'absolute', top: '100%', left: 0, right: 0, padding: '20px 24px', background: 'var(--nav-bg)', backdropFilter: 'blur(20px)', borderBottom: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', alignItems: 'center', boxShadow: '0 10px 30px rgba(0,0,0,0.5)', animation: 'fadeInDown 0.3s ease' }}
+          >
             <form onSubmit={(e) => handleSearchSubmit(e, query)} style={{ width: '100%', maxWidth: '600px', position: 'relative' }}>
               <input 
                 type="text" 
@@ -181,22 +188,24 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
                 onChange={(e) => handleInputChange(e.target.value)}
                 placeholder="搜索课程、工具、提示词或标签..." 
                 autoFocus 
-                style={{ width: '100%', padding: '14px 20px 14px 44px', borderRadius: '100px', background: 'var(--bg-void)', border: '1px solid var(--border-glow)', color: 'var(--text-primary)', fontSize: '15px', outline: 'none', boxShadow: '0 0 20px rgba(0,212,255,0.1)' }} 
+                style={{ width: '100%', padding: '14px 20px 14px 48px', borderRadius: '100px', background: 'var(--bg-void)', border: '1px solid var(--border-glow)', color: 'var(--text-primary)', fontSize: '15px', outline: 'none', boxShadow: '0 0 20px rgba(0,212,255,0.1)' }} 
               />
-              <span style={{ position: 'absolute', left: '18px', top: '50%', transform: 'translateY(-50%)', color: 'var(--cyan)', fontSize: '18px' }}>⌕</span>
+              {/* 👇 换成了文字“搜” */}
+              <span style={{ position: 'absolute', left: '18px', top: '50%', transform: 'translateY(-50%)', color: 'var(--cyan)', fontSize: '14px', fontWeight: 'bold' }}>搜</span>
             </form>
 
             <div style={{ width: '100%', maxWidth: '600px', marginTop: '20px', display: 'flex', gap: '40px', flexWrap: 'wrap' }}>
               {!query && history.length > 0 && (
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', width: '200px' }}>
-                    <span style={{ fontSize: '12px', color: 'var(--text-dim)', fontFamily: 'Orbitron' }}>RECENT SEARCHES</span>
+                    <span style={{ fontSize: '12px', color: 'var(--text-dim)', fontFamily: 'Orbitron' }}>最近搜索</span>
                     <button onClick={() => { setHistory([]); localStorage.removeItem('oasis_search_history') }} style={{ background: 'none', border: 'none', color: 'var(--text-dim)', fontSize: '12px', cursor: 'pointer' }}>清空</button>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {history.map(h => (
-                      <span key={h} onClick={() => handleSearchSubmit(new Event('click') as any, h)} style={{ fontSize: '14px', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontSize: '12px' }}>🕒</span> {h}
+                      <span key={h} onClick={() => handleSearchSubmit(new Event('click') as any, h)} style={{ fontSize: '14px', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
+                        {/* 👇 删掉了之前的钟表图标 */}
+                        {h}
                       </span>
                     ))}
                   </div>
@@ -205,7 +214,7 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
 
               {query && suggestions.length > 0 && (
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: '12px', color: 'var(--text-dim)', fontFamily: 'Orbitron', marginBottom: '12px' }}>SUGGESTIONS</div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-dim)', fontFamily: 'Orbitron', marginBottom: '12px' }}>推荐标签</div>
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                     {suggestions.map(tag => (
                       <span key={tag} onClick={() => handleSearchSubmit(new Event('click') as any, tag)} style={{ padding: '6px 12px', background: 'rgba(255,255,255,0.05)', borderRadius: '100px', fontSize: '13px', color: 'var(--cyan)', cursor: 'pointer', border: '1px solid var(--border-subtle)' }}>
