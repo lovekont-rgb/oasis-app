@@ -13,14 +13,14 @@ function highlightText(text: string, query: string) {
   )
 }
 
-export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string, type?: string }> }) {
+export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const resolvedSearchParams = await searchParams
   const query = resolvedSearchParams.q?.trim() || ''
 
   const supabase = await createClient()
 
+  // 如果没有输入关键词，展示“标签聚合大厅”
   if (!query) {
-    // 👇 修复点：正确解构 data
     const [{ data: promptTags }, { data: toolTags }, { data: portfolioTags }] = await Promise.all([
       supabase.from('prompt_library').select('tags').not('tags', 'is', null).limit(500),
       supabase.from('tools').select('tags').not('tags', 'is', null).limit(200),
@@ -41,7 +41,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
         <div className="ui-card" style={{ padding: '40px' }}>
           <h2 style={{ fontSize: '1.2rem', fontWeight: 'bold', marginBottom: '24px', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            🔥 全站热门标签
+            全站热门标签
           </h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
             {hotTags.map(([tag, count], i) => (
@@ -65,24 +65,49 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     )
   }
 
+  // ==========================================
+  // 【核心修复】：解决 Supabase 搜索 tags 报错的问题
+  // ==========================================
   const searchPattern = `%${query}%`
+  const queryLower = query.toLowerCase()
 
-  const [
-    { data: courses }, { data: projects }, { data: tools }, { data: prompts }, { data: portfolios }
-  ] = await Promise.all([
+  // 1. 数据库只查标题和描述（最稳定）
+  const [{ data: courses }, { data: projects }, { data: rawTools }, { data: rawPrompts }, { data: rawPortfolios }] = await Promise.all([
     supabase.from('courses').select('*').or(`title.ilike.${searchPattern},description.ilike.${searchPattern}`),
     supabase.from('project_items').select('*').or(`title.ilike.${searchPattern},description.ilike.${searchPattern}`),
-    supabase.from('tools').select('*').or(`name.ilike.${searchPattern},description.ilike.${searchPattern},tags::text.ilike.${searchPattern}`),
-    supabase.from('prompt_library').select('*').or(`title.ilike.${searchPattern},content.ilike.${searchPattern},tags::text.ilike.${searchPattern}`),
-    supabase.from('portfolios').select('*').eq('status', 'approved').or(`title.ilike.${searchPattern},content.ilike.${searchPattern},tags::text.ilike.${searchPattern}`)
+    supabase.from('tools').select('*').or(`name.ilike.${searchPattern},description.ilike.${searchPattern}`),
+    supabase.from('prompt_library').select('*').or(`title.ilike.${searchPattern},content.ilike.${searchPattern}`),
+    supabase.from('portfolios').select('*').eq('status', 'approved').or(`title.ilike.${searchPattern},content.ilike.${searchPattern}`)
   ])
 
-  const totalResults = (courses?.length || 0) + (projects?.length || 0) + (tools?.length || 0) + (prompts?.length || 0) + (portfolios?.length || 0)
+  // 2. 在内存中过滤标签匹配项（如果标签里包含了搜索词，也提取出来）
+  const matchTags = (items: any[], tagsField: string) => {
+    return items?.filter(item => item[tagsField]?.some((t: string) => t.toLowerCase().includes(queryLower)))
+  }
 
+  const tagMatchedTools = matchTags(rawTools || [], 'tags')
+  const tagMatchedPrompts = matchTags(rawPrompts || [], 'tags')
+  const tagMatchedPortfolios = matchTags(rawPortfolios || [], 'tags')
+
+  // 3. 合并结果并去重
+  const mergeData = (base: any[], extra: any[]) => {
+    const map = new Map()
+    base?.forEach(item => map.set(item.id, item))
+    extra?.forEach(item => map.set(item.id, item))
+    return Array.from(map.values())
+  }
+
+  const tools = mergeData(rawTools || [], tagMatchedTools)
+  const prompts = mergeData(rawPrompts || [], tagMatchedPrompts)
+  const portfolios = mergeData(rawPortfolios || [], tagMatchedPortfolios)
+
+  const totalResults = (courses?.length || 0) + (projects?.length || 0) + tools.length + prompts.length + portfolios.length
+
+  // 提取关联标签
   const relatedTags = new Set<string>()
-  tools?.forEach(t => t.tags?.forEach((tag: string) => relatedTags.add(tag)))
-  prompts?.forEach(p => p.tags?.forEach((tag: string) => relatedTags.add(tag)))
-  portfolios?.forEach(p => p.tags?.forEach((tag: string) => relatedTags.add(tag)))
+  tools.forEach(t => t.tags?.forEach((tag: string) => relatedTags.add(tag)))
+  prompts.forEach(p => p.tags?.forEach((tag: string) => relatedTags.add(tag)))
+  portfolios.forEach(p => p.tags?.forEach((tag: string) => relatedTags.add(tag)))
   const relatedTagsArray = Array.from(relatedTags).slice(0, 8)
 
   return (
@@ -114,7 +139,21 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '40px' }}>
-        {tools && tools.length > 0 && (
+        {courses && courses.length > 0 && (
+          <section>
+            <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>🎓 课程模块 <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>({courses.length})</span></h2>
+            <div className="ui-grid-2">
+              {courses.map(item => (
+                <Link key={item.id} href={`/modules/${item.id}`} className="ui-card" style={{ textDecoration: 'none', display: 'block' }}>
+                  <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: 'var(--text-primary)', marginBottom: '8px' }}>{highlightText(item.title, query)}</h3>
+                  <p style={{ fontSize: '13px', color: 'var(--text-dim)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{highlightText(item.description, query)}</p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {tools.length > 0 && (
           <section>
             <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>🛠️ 工具矩阵 <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>({tools.length})</span></h2>
             <div className="ui-grid-3">
@@ -128,7 +167,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           </section>
         )}
 
-        {prompts && prompts.length > 0 && (
+        {prompts.length > 0 && (
           <section>
             <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>📐 提示词库 <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>({prompts.length})</span></h2>
             <div className="ui-grid-2">
@@ -142,7 +181,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           </section>
         )}
 
-        {portfolios && portfolios.length > 0 && (
+        {portfolios.length > 0 && (
           <section>
             <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>🎨 作品广场 <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>({portfolios.length})</span></h2>
             <div className="ui-grid-2">
