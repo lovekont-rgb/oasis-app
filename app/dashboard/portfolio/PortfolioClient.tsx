@@ -2,9 +2,11 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { deleteMyPortfolio, createMyPortfolio, updateMyPortfolio } from './actions'
+import { toast } from '@/app/components/Toast'
 
 export default function PortfolioClient({ initialData, userEmail }: { initialData: any[], userEmail: string }) {
   const router = useRouter()
@@ -22,33 +24,47 @@ export default function PortfolioClient({ initialData, userEmail }: { initialDat
   const openEditModal = (item: any) => { setEditingId(item.id); setTitle(item.title); setCategory(item.category); setContent(item.content || ''); setFileUrl(item.file_url || ''); setFileType(item.file_type || ''); setIsModalOpen(true) }
   
   const handleDelete = async (id: number) => {
-    if (!confirm('确定要下架并删除这个作品吗？')) return
+    if (!window.confirm('确定要下架并删除这个作品吗？')) return
     const res = await deleteMyPortfolio(id)
-    if (res.success) router.refresh()
+    if (res.success) {
+      toast.success('作品已删除')
+      router.refresh()
+    } else {
+      toast.error(res.error || '删除失败')
+    }
   }
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-    if (file.size > 50 * 1024 * 1024) return alert('文件不能超过 50MB')
+    if (file.size > 50 * 1024 * 1024) return toast.error('文件不能超过 50MB')
     setLoading(true)
     const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${file.name.split('.').pop()}`
     const { error } = await supabase.storage.from('portfolio-files').upload(fileName, file)
     if (!error) {
       const { data } = supabase.storage.from('portfolio-files').getPublicUrl(fileName)
       setFileUrl(data.publicUrl); setFileType(file.type.includes('pdf') ? 'pdf' : 'video')
+      toast.success('文件上传成功')
+    } else {
+      toast.error('文件上传失败：' + error.message)
     }
     setLoading(false)
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!fileUrl) return alert('请先上传文件')
+    if (!fileUrl) return toast.warning('请先上传文件')
     setLoading(true)
     const payload = { title, category, content, file_url: fileUrl, file_type: fileType, cover_url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=800&auto=format&fit=crop' }
     const res = editingId ? await updateMyPortfolio(editingId, payload) : await createMyPortfolio({ ...payload, author_name: userEmail.split('@')[0] })
     setLoading(false)
-    if (res.success) { setIsModalOpen(false); router.refresh() } else alert(res.error)
+    if (res.success) { 
+      setIsModalOpen(false)
+      toast.success(editingId ? '作品更新成功' : '作品提交成功')
+      router.refresh() 
+    } else {
+      toast.error(res.error)
+    }
   }
 
   return (
@@ -67,7 +83,7 @@ export default function PortfolioClient({ initialData, userEmail }: { initialDat
             <div style={{ position: 'relative' }}>
               <Link href={`/portfolio/${item.id}`} style={{ textDecoration: 'none', display: 'flex', flexDirection: 'column', flex: 1 }}>
                 <div style={{ position: 'relative', width: '100%', aspectRatio: '16/9', overflow: 'hidden' }}>
-                  <img src={item.cover_url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <Image src={item.cover_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'} alt={item.title} fill style={{ objectFit: 'cover' }} />
                 </div>
                 <div style={{ padding: '16px 20px', flex: 1 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import Image from 'next/image'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 
@@ -9,7 +10,6 @@ export default async function CollectionsPage() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  // 查询用户收藏的作品
   const { data: interactions } = await supabase
     .from('portfolio_interactions')
     .select('portfolio_id, portfolios(*)')
@@ -33,8 +33,8 @@ export default async function CollectionsPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '24px' }}>
           {collectedWorks.map((item: any) => (
             <Link href={`/portfolio/${item.id}`} key={item.id} className="ui-card" style={{ padding: 0, overflow: 'hidden', textDecoration: 'none' }}>
-              <div style={{ width: '100%', aspectRatio: '16/9', overflow: 'hidden' }}>
-                <img src={item.cover_url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <div style={{ position: 'relative', width: '100%', aspectRatio: '16/9', overflow: 'hidden' }}>
+                <Image src={item.cover_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'} alt={item.title} fill style={{ objectFit: 'cover' }} />
               </div>
               <div style={{ padding: '16px' }}>
                 <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: 'var(--text-primary)', marginBottom: '8px' }}>{item.title}</h3>

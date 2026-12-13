@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { updateSiteSetting } from './actions'
+import { toast } from '@/app/components/Toast'
 
 export default function SiteEditor({ settingKey, initialContent, title }: { settingKey: string, initialContent: string, title: string }) {
   const [content, setContent] = useState(initialContent)
@@ -13,10 +14,10 @@ export default function SiteEditor({ settingKey, initialContent, title }: { sett
     const res = await updateSiteSetting(settingKey, content)
     setLoading(false)
     if (res.success) {
-      alert('保存成功！')
+      toast.success('保存成功！')
       router.refresh()
     } else {
-      alert('保存失败: ' + res.error)
+      toast.error('保存失败: ' + res.error)
     }
   }
 
