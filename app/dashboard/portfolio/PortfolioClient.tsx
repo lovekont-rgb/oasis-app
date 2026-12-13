@@ -58,12 +58,14 @@ export default function PortfolioClient({ initialData, userEmail }: { initialDat
     const payload = { title, category, content, file_url: fileUrl, file_type: fileType, cover_url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=800&auto=format&fit=crop' }
     const res = editingId ? await updateMyPortfolio(editingId, payload) : await createMyPortfolio({ ...payload, author_name: userEmail.split('@')[0] })
     setLoading(false)
+    
     if (res.success) { 
       setIsModalOpen(false)
       toast.success(editingId ? '作品更新成功' : '作品提交成功')
       router.refresh() 
     } else {
-      toast.error(res.error)
+      // 👇 修复点：加上 || 兜底，防止 undefined
+      toast.error(res.error || '操作失败，请重试')
     }
   }
 
@@ -83,7 +85,8 @@ export default function PortfolioClient({ initialData, userEmail }: { initialDat
             <div style={{ position: 'relative' }}>
               <Link href={`/portfolio/${item.id}`} style={{ textDecoration: 'none', display: 'flex', flexDirection: 'column', flex: 1 }}>
                 <div style={{ position: 'relative', width: '100%', aspectRatio: '16/9', overflow: 'hidden' }}>
-                  <Image src={item.cover_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'} alt={item.title} fill style={{ objectFit: 'cover' }} />
+                  {/* 👇 修复点：加上 || 兜底 */}
+                  <Image src={item.cover_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'} alt={item.title || '作品封面'} fill style={{ objectFit: 'cover' }} />
                 </div>
                 <div style={{ padding: '16px 20px', flex: 1 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
