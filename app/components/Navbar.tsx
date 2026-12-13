@@ -25,6 +25,9 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
   const [allTags, setAllTags] = useState<string[]>([])
   const [suggestions, setSuggestions] = useState<string[]>([])
 
+  // 👇 新增：判断用户是否输入了内容
+  const hasQuery = query.trim().length > 0
+
   useEffect(() => {
     const savedHistory = JSON.parse(localStorage.getItem('oasis_search_history') || '[]')
     setHistory(savedHistory)
@@ -194,19 +197,23 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
               />
               <span style={{ position: 'absolute', left: '18px', top: '50%', transform: 'translateY(-50%)', color: 'var(--cyan)', fontSize: '14px', fontWeight: 'bold' }}>搜</span>
               
-              {/* 👇 新增：确认按钮 */}
+              {/* 👇 核心修改：利用 hasQuery 动态切换按钮状态 */}
               <button 
                 type="submit"
+                disabled={!hasQuery}
                 style={{
                   position: 'absolute', right: '6px', top: '6px', bottom: '6px',
                   padding: '0 24px', borderRadius: '100px',
-                  background: 'var(--cyan)', color: '#05070d',
-                  fontWeight: 'bold', fontSize: '14px', cursor: 'pointer',
-                  border: 'none', boxShadow: '0 0 15px rgba(0,212,255,0.3)',
-                  transition: 'all 0.2s ease'
+                  background: hasQuery ? 'var(--cyan)' : 'transparent', 
+                  color: hasQuery ? '#05070d' : 'var(--text-dim)',
+                  border: hasQuery ? 'none' : '1px solid var(--border-subtle)',
+                  fontWeight: 'bold', fontSize: '14px', cursor: hasQuery ? 'pointer' : 'not-allowed',
+                  boxShadow: hasQuery ? '0 0 15px rgba(0,212,255,0.3)' : 'none',
+                  opacity: hasQuery ? 1 : 0.4, // 没有内容时变浅
+                  transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
                 }}
-                onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.05)'}
-                onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                onMouseEnter={(e) => { if (hasQuery) e.currentTarget.style.transform = 'scale(1.05)' }}
+                onMouseLeave={(e) => { if (hasQuery) e.currentTarget.style.transform = 'scale(1)' }}
               >
                 确认
               </button>
