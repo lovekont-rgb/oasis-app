@@ -1,5 +1,6 @@
 'use client';
 
+import { toast } from '@/app/components/Toast'
 import Image from 'next/image'
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -31,7 +32,7 @@ export default function SettingsClient({ initialUser, initialProfile }: { initia
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 2 * 1024 * 1024) {
-      setMsg({ type: 'err', text: '头像大小不能超过 2MB' });
+      toast.error('头像大小不能超过 2MB');
       return;
     }
     setUploading(true);
@@ -69,7 +70,7 @@ export default function SettingsClient({ initialUser, initialProfile }: { initia
     setMsg(null);
     const res = await updateProfile({ username, bio, skills, github });
     if (res.success) {
-      setMsg({ type: 'ok', text: '资料已保存' });
+      toast.success('资料已保存');
       router.refresh();
     } else {
       setMsg({ type: 'err', text: res.error || '保存失败' });
