@@ -18,7 +18,7 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
   
   const dropdownRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLDivElement>(null)
-  const searchBtnRef = useRef<HTMLButtonElement>(null) // 👈 新增：搜索按钮的专属 Ref
+  const searchBtnRef = useRef<HTMLButtonElement>(null)
 
   const [query, setQuery] = useState('')
   const [history, setHistory] = useState<string[]>([])
@@ -51,14 +51,11 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node
       
-      // 处理头像下拉
       if (dropdownRef.current && !dropdownRef.current.contains(target)) {
         setIsDropdownOpen(false)
       }
       
-      // 【核心修复】：判断点击是否在搜索框外
       if (searchRef.current && !searchRef.current.contains(target)) {
-        // 如果点击的也不是搜索按钮本身，才关闭搜索框
         if (searchBtnRef.current && !searchBtnRef.current.contains(target)) {
           setIsSearchOpen(false)
         }
@@ -136,7 +133,6 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '20px', zIndex: 2 }}>
           
-          {/* 👇 绑定 searchBtnRef，去掉 stopPropagation，完全靠外部监听器拦截 */}
           <button 
             ref={searchBtnRef}
             onClick={() => setIsSearchOpen(!isSearchOpen)} 
@@ -183,20 +179,37 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
         {isSearchOpen && (
           <div 
             ref={searchRef} 
-            // 搜索框内部的点击不冒泡，防止误触外部关闭
             onClick={(e) => e.stopPropagation()}
             style={{ position: 'absolute', top: '100%', left: 0, right: 0, padding: '20px 24px', background: 'var(--nav-bg)', backdropFilter: 'blur(20px)', borderBottom: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', alignItems: 'center', boxShadow: '0 10px 30px rgba(0,0,0,0.5)', animation: 'fadeInDown 0.3s ease' }}
           >
-            <form onSubmit={(e) => handleSearchSubmit(e, query)} style={{ width: '100%', maxWidth: '600px', position: 'relative' }}>
+            <form onSubmit={(e) => handleSearchSubmit(e, query)} style={{ width: '100%', maxWidth: '600px', position: 'relative', display: 'flex', alignItems: 'center' }}>
+              
               <input 
                 type="text" 
                 value={query}
                 onChange={(e) => handleInputChange(e.target.value)}
                 placeholder="搜索课程、工具、提示词或标签..." 
                 autoFocus 
-                style={{ width: '100%', padding: '14px 20px 14px 48px', borderRadius: '100px', background: 'var(--bg-void)', border: '1px solid var(--border-glow)', color: 'var(--text-primary)', fontSize: '15px', outline: 'none', boxShadow: '0 0 20px rgba(0,212,255,0.1)' }} 
+                style={{ width: '100%', padding: '14px 88px 14px 48px', borderRadius: '100px', background: 'var(--bg-void)', border: '1px solid var(--border-glow)', color: 'var(--text-primary)', fontSize: '15px', outline: 'none', boxShadow: '0 0 20px rgba(0,212,255,0.1)' }} 
               />
               <span style={{ position: 'absolute', left: '18px', top: '50%', transform: 'translateY(-50%)', color: 'var(--cyan)', fontSize: '14px', fontWeight: 'bold' }}>搜</span>
+              
+              {/* 👇 新增：确认按钮 */}
+              <button 
+                type="submit"
+                style={{
+                  position: 'absolute', right: '6px', top: '6px', bottom: '6px',
+                  padding: '0 24px', borderRadius: '100px',
+                  background: 'var(--cyan)', color: '#05070d',
+                  fontWeight: 'bold', fontSize: '14px', cursor: 'pointer',
+                  border: 'none', boxShadow: '0 0 15px rgba(0,212,255,0.3)',
+                  transition: 'all 0.2s ease'
+                }}
+                onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.05)'}
+                onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+              >
+                确认
+              </button>
             </form>
 
             <div style={{ width: '100%', maxWidth: '600px', marginTop: '20px', display: 'flex', gap: '40px', flexWrap: 'wrap' }}>
