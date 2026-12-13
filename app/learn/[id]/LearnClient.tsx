@@ -1,5 +1,6 @@
 'use client'
 
+import { toast } from '@/app/components/Toast'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { markLessonComplete } from './actions'
@@ -56,6 +57,9 @@ export default function LearnClient({ courseId, course, initialChapter = 0, init
     const res = await markLessonComplete( Number(courseId), currentLesson.title)
     if (res.success) {
       setCompletedLessons([...completedLessons, currentLesson.title])
+      toast.success('已标记完成学习')
+    } else {
+      toast.error(res.error || '保存失败')
     }
     setIsSaving(false)
   }

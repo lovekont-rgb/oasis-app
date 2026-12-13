@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/app/components/Toast'
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createGroup, updateGroup, deleteGroupAction } from './actions'
@@ -28,10 +29,11 @@ export default function CourseGroupsClient({ initialGroups }: { initialGroups: a
     const data = new FormData(e.currentTarget)
     const res = editingId ? await updateGroup(editingId, data) : await createGroup(data)
     if (res.success) {
+      toast.success(editingId ? '修改成功' : '新增成功')
       handleCancelEdit()
       router.refresh()
     } else {
-      alert(res.error)
+      toast.error(res.error || '操作失败')
     }
   }
 

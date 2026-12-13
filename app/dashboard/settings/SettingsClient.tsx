@@ -20,7 +20,6 @@ export default function SettingsClient({ initialUser, initialProfile }: { initia
   
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // 改密 state
   const [newPassword, setNewPassword] = useState('');
@@ -36,14 +35,13 @@ export default function SettingsClient({ initialUser, initialProfile }: { initia
       return;
     }
     setUploading(true);
-    setMsg(null);
     
     const fileExt = file.name.split('.').pop();
     const fileName = `${initialUser.id}-${Date.now()}.${fileExt}`;
     const { error: uploadError } = await supabase.storage.from('avatars').upload(fileName, file, { upsert: true });
     
     if (uploadError) {
-      setMsg({ type: 'err', text: '上传失败：' + uploadError.message });
+      toast.error('上传失败：' + uploadError.message);
       setUploading(false);
       return;
     }
@@ -55,10 +53,10 @@ export default function SettingsClient({ initialUser, initialProfile }: { initia
     
     if (res.success) {
       setAvatarUrl(data.publicUrl);
-      setMsg({ type: 'ok', text: '头像已更新' });
+      toast.success('头像已更新');
       router.refresh(); // 局部刷新数据
     } else {
-      setMsg({ type: 'err', text: res.error || '更新头像失败' });
+      toast.error(res.error || '更新头像失败');
     }
     setUploading(false);
   };
@@ -67,13 +65,12 @@ export default function SettingsClient({ initialUser, initialProfile }: { initia
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setMsg(null);
     const res = await updateProfile({ username, bio, skills, github });
     if (res.success) {
       toast.success('资料已保存');
       router.refresh();
     } else {
-      setMsg({ type: 'err', text: res.error || '保存失败' });
+      toast.error(res.error || '保存失败');
     }
     setSaving(false);
   };
@@ -83,12 +80,11 @@ export default function SettingsClient({ initialUser, initialProfile }: { initia
     if (!window.confirm('确定要解除 GitHub 绑定吗？')) return;
     setGithub('');
     setSaving(true);
-    setMsg(null);
     const res = await updateProfile({ username, bio, skills, github: '' });
     if (res.success) {
-      setMsg({ type: 'ok', text: 'GitHub 已解绑' });
+      toast.success('GitHub 已解绑');
     } else {
-      setMsg({ type: 'err', text: res.error || '解绑失败' });
+      toast.error(res.error || '解绑失败');
     }
     setSaving(false);
   };
@@ -97,18 +93,17 @@ export default function SettingsClient({ initialUser, initialProfile }: { initia
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newPassword !== confirmPassword) {
-      setMsg({ type: 'err', text: '两次输入的密码不一致' });
+      toast.error('两次输入的密码不一致');
       return;
     }
     setChangingPassword(true);
-    setMsg(null);
     const res = await updatePassword(newPassword);
     if (res.success) {
-      setMsg({ type: 'ok', text: '密码已更新' });
+      toast.success('密码已更新');
       setNewPassword('');
       setConfirmPassword('');
     } else {
-      setMsg({ type: 'err', text: res.error || '修改失败' });
+      toast.error(res.error || '修改失败');
     }
     setChangingPassword(false);
   };
@@ -123,24 +118,14 @@ export default function SettingsClient({ initialUser, initialProfile }: { initia
 
   return (
     <div style={{ maxWidth: 720 }}>
-      {msg && (
-        <div style={{
-          padding: '12px 16px', borderRadius: 8, fontSize: 14, marginBottom: 24,
-          background: msg.type === 'ok' ? 'rgba(60, 220, 140, 0.1)' : 'var(--danger-bg)',
-          color: msg.type === 'ok' ? 'var(--green)' : 'var(--danger)',
-          border: `1px solid ${msg.type === 'ok' ? 'var(--green)' : 'var(--danger)'}`,
-        }}>
-          {msg.text}
-        </div>
-      )}
-
       {/* 1. 基础资料 */}
       <form onSubmit={handleSaveProfile} style={cardStyle}>
         <h2 style={{ fontSize: 18, fontFamily: 'Syne, sans-serif', fontWeight: 700, marginBottom: 20, color: 'var(--text-primary)' }}>基础资料</h2>
         
         <div style={{ display: 'flex', alignItems: 'center', gap: 20, marginBottom: 20 }}>
           <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', overflow: 'hidden', display: 'grid', placeItems: 'center', color: '#fff', fontSize: 24, fontWeight: 'bold' }}>
-{avatarUrl ? <Image src={avatarUrl} alt="avatar" width={64} height={64} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (username.charAt(0).toUpperCase() || 'U')}          </div>
+            {avatarUrl ? <Image src={avatarUrl} alt="avatar" width={64} height={64} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (username.charAt(0).toUpperCase() || 'U')}
+          </div>
           <div>
             <label style={{ padding: '8px 16px', borderRadius: 100, border: '1px solid var(--cyan)', color: 'var(--cyan)', fontSize: 13, cursor: 'pointer', display: 'inline-block' }}>
               {uploading ? '上传中…' : '更换头像'}

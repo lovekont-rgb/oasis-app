@@ -1,5 +1,6 @@
 'use client'
 
+import { toast } from '@/app/components/Toast'
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createTool, updateTool, deleteToolAction } from './actions'
@@ -36,15 +37,15 @@ export default function ToolsClient({ initialTools }: { initialTools: any[] }) {
       }
 
       if (result.success) {
-        alert(editingTool ? '更新成功！' : '发布成功！')
+        toast.success(editingTool ? '更新成功！' : '发布成功！')
         setEditingTool(null)
         formRef.current?.reset()
         router.refresh()
       } else {
-        alert('操作失败: ' + result.error)
+        toast.error('操作失败: ' + result.error)
       }
     } catch (err: any) {
-      alert('请求异常: ' + err.message)
+      toast.error('请求异常: ' + err.message)
     }
   }
 

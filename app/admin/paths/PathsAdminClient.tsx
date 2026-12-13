@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/app/components/Toast'
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createPath, updatePath, deletePathAction } from './actions'
@@ -25,10 +26,10 @@ export default function PathsAdminClient({ initialPaths }: { initialPaths: any[]
     try {
       const res = editingId ? (await updatePath(editingId, data), { success: true }) : await createPath(data)
       if (res.success) {
-        alert(editingId ? '更新成功！' : '发布成功！')
+        toast.success(editingId ? '更新成功！' : '发布成功！')
         handleCancelEdit(); router.refresh()
-      } else { alert('失败: ' + res.error) }
-    } catch (err: any) { alert('异常: ' + err.message) }
+      } else { toast.error('失败: ' + res.error) }
+    } catch (err: any) { toast.error('异常: ' + err.message) }
   }
 
   const inputStyle = { width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-void)', color: 'white', marginBottom: '12px' }

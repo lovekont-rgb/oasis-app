@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { toast } from '@/app/components/Toast';
 
 export default function DetailInteraction({
   portfolioId,
@@ -40,7 +41,7 @@ export default function DetailInteraction({
 
   const handleInteract = async (type: 'like' | 'dislike' | 'collect') => {
     if (!currentUser) {
-      alert('请先登录再操作！');
+      toast.warning('请先登录再操作！');
       return;
     }
 
@@ -68,7 +69,7 @@ export default function DetailInteraction({
   const handleComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) {
-      alert('请先登录再评论！');
+      toast.warning('请先登录再评论！');
       return;
     }
     if (!commentText.trim()) return;
@@ -83,12 +84,13 @@ export default function DetailInteraction({
     const { data, error } = await supabase.from('portfolio_comments').insert(newComment).select().single();
     
     if (error) {
-      alert('评论失败：' + error.message);
+      toast.error('评论失败：' + error.message);
       return;
     }
 
     setComments([data, ...comments]);
     setCommentText('');
+    toast.success('评论发布成功');
   };
 
   return (

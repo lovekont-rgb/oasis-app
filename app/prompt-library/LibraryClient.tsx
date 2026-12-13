@@ -2,7 +2,8 @@
 
 import { useState, useMemo } from 'react'
 import Image from 'next/image'
-import Link from 'next/link' // 👈 修复点：补充 Link 引入
+import Link from 'next/link'
+import { toast } from '@/app/components/Toast'
 import styles from './library.module.css'
 import type { PromptCategory, PromptLibraryItem } from './types'
 import { toggleInteraction } from './actions'
@@ -57,11 +58,12 @@ export default function LibraryClient({
   const handleCopy = async (id: number, content: string) => {
     await navigator.clipboard.writeText(content)
     setCopiedId(id)
+    toast.success('提示词已复制到剪贴板')
     setTimeout(() => setCopiedId(null), 2000)
   }
 
   const handleAction = async (id: number, type: 'like' | 'collect') => {
-    if (!userId) return alert('请先登录！')
+    if (!userId) return toast.warning('请先登录再操作！')
     
     const currentAction = userActions[id] || { liked: false, collected: false }
     const currentCount = counts[id] || { likes: 0, collects: 0 }
