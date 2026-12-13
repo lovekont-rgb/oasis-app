@@ -3,7 +3,6 @@ import { createClient } from '@/lib/supabase/server'
 
 export const instant = false
 
-// 高亮关键词的辅助函数
 function highlightText(text: string, query: string) {
   if (!text || !query) return text
   const parts = text.split(new RegExp(`(${query})`, 'gi'))
@@ -17,20 +16,17 @@ function highlightText(text: string, query: string) {
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string, type?: string }> }) {
   const resolvedSearchParams = await searchParams
   const query = resolvedSearchParams.q?.trim() || ''
-  const currentType = resolvedSearchParams.type || 'all'
 
   const supabase = await createClient()
 
-  // 如果没有输入关键词，展示“标签聚合大厅”
   if (!query) {
-    // 获取所有标签
-    const [promptTags, toolTags, portfolioTags] = await Promise.all([
+    // 👇 修复点：正确解构 data
+    const [{ data: promptTags }, { data: toolTags }, { data: portfolioTags }] = await Promise.all([
       supabase.from('prompt_library').select('tags').not('tags', 'is', null).limit(500),
       supabase.from('tools').select('tags').not('tags', 'is', null).limit(200),
       supabase.from('portfolios').select('tags').not('tags', 'is', null).eq('status', 'approved').limit(200)
     ])
     
-    // 统计标签频次
     const tagCounts: Record<string, number> = {}
     const processTags = (data: any[]) => data?.forEach(d => d.tags?.forEach((t: string) => { tagCounts[t] = (tagCounts[t] || 0) + 1 }))
     processTags(promptTags || []); processTags(toolTags || []); processTags(portfolioTags || [])
@@ -55,7 +51,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 style={{ 
                   padding: '8px 16px', borderRadius: '100px', background: 'rgba(0, 212, 255, 0.05)', border: '1px solid var(--border-subtle)',
                   display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none', transition: 'all 0.2s',
-                  fontSize: i < 5 ? '15px' : '13px', // 前5个标签字号稍大
+                  fontSize: i < 5 ? '15px' : '13px', 
                   color: i < 5 ? 'var(--cyan)' : 'var(--text-secondary)',
                   fontWeight: i < 5 ? 'bold' : 'normal'
                 }}
@@ -69,7 +65,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     )
   }
 
-  // 有搜索词的情况，增加标签匹配
   const searchPattern = `%${query}%`
 
   const [
@@ -84,7 +79,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   const totalResults = (courses?.length || 0) + (projects?.length || 0) + (tools?.length || 0) + (prompts?.length || 0) + (portfolios?.length || 0)
 
-  // 从结果中提取关联标签作为推荐
   const relatedTags = new Set<string>()
   tools?.forEach(t => t.tags?.forEach((tag: string) => relatedTags.add(tag)))
   prompts?.forEach(p => p.tags?.forEach((tag: string) => relatedTags.add(tag)))
@@ -99,7 +93,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         <p className="ui-subtitle">共找到 {totalResults} 条相关结果</p>
       </div>
 
-      {/* 关联推荐 */}
       {relatedTagsArray.length > 0 && (
         <div style={{ marginBottom: '40px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
           <span style={{ fontSize: '14px', color: 'var(--text-dim)' }}>猜你想找：</span>
@@ -121,7 +114,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '40px' }}>
-        {/* 工具结果 */}
         {tools && tools.length > 0 && (
           <section>
             <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>🛠️ 工具矩阵 <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>({tools.length})</span></h2>
@@ -136,7 +128,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           </section>
         )}
 
-        {/* 提示词结果 */}
         {prompts && prompts.length > 0 && (
           <section>
             <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>📐 提示词库 <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>({prompts.length})</span></h2>
@@ -151,7 +142,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           </section>
         )}
 
-        {/* 作品结果 */}
         {portfolios && portfolios.length > 0 && (
           <section>
             <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>🎨 作品广场 <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>({portfolios.length})</span></h2>

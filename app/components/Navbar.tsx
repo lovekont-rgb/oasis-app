@@ -18,20 +18,18 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
   const dropdownRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLDivElement>(null)
 
-  // 搜索相关状态
   const [query, setQuery] = useState('')
   const [history, setHistory] = useState<string[]>([])
   const [allTags, setAllTags] = useState<string[]>([])
   const [suggestions, setSuggestions] = useState<string[]>([])
 
   useEffect(() => {
-    // 读取本地历史记录
     const savedHistory = JSON.parse(localStorage.getItem('oasis_search_history') || '[]')
     setHistory(savedHistory)
 
-    // 预取全站热门标签（用于联想）
     const fetchTags = async () => {
-      const [prompts, tools, portfolios] = await Promise.all([
+      // 👇 修复点：正确解构 data
+      const [{ data: prompts }, { data: tools }, { data: portfolios }] = await Promise.all([
         supabase.from('prompt_library').select('tags').not('tags', 'is', null).limit(200),
         supabase.from('tools').select('tags').not('tags', 'is', null).limit(100),
         supabase.from('portfolios').select('tags').not('tags', 'is', null).eq('status', 'approved').limit(100)
@@ -77,7 +75,6 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
     e.preventDefault()
     if (!searchTerm.trim()) return
     
-    // 保存到历史记录 (去重，最多5条)
     const newHistory = [searchTerm, ...history.filter(h => h !== searchTerm)].slice(0, 5)
     setHistory(newHistory)
     localStorage.setItem('oasis_search_history', JSON.stringify(newHistory))
@@ -90,7 +87,6 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
   const handleInputChange = (val: string) => {
     setQuery(val)
     if (val.trim()) {
-      // 简单的本地标签联想
       setSuggestions(allTags.filter(t => t.includes(val)).slice(0, 6))
     } else {
       setSuggestions([])
@@ -155,7 +151,6 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
           )}
         </div>
 
-        {/* 搜索下拉区域 */}
         {isSearchOpen && (
           <div ref={searchRef} style={{ position: 'absolute', top: '100%', left: 0, right: 0, padding: '20px 24px', background: 'var(--nav-bg)', backdropFilter: 'blur(20px)', borderBottom: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', alignItems: 'center', boxShadow: '0 10px 30px rgba(0,0,0,0.5)', animation: 'fadeInDown 0.3s ease' }}>
             <form onSubmit={(e) => handleSearchSubmit(e, query)} style={{ width: '100%', maxWidth: '600px', position: 'relative' }}>
@@ -171,7 +166,6 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
             </form>
 
             <div style={{ width: '100%', maxWidth: '600px', marginTop: '20px', display: 'flex', gap: '40px', flexWrap: 'wrap' }}>
-              {/* 历史记录 */}
               {!query && history.length > 0 && (
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', width: '200px' }}>
@@ -188,7 +182,6 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
                 </div>
               )}
 
-              {/* 联想建议 */}
               {query && suggestions.length > 0 && (
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: '12px', color: 'var(--text-dim)', fontFamily: 'Orbitron', marginBottom: '12px' }}>SUGGESTIONS</div>
