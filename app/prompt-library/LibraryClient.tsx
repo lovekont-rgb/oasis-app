@@ -184,6 +184,17 @@ export default function LibraryClient({
                   <div className={styles.cardTags}>
                     <span className={styles.mainTag}>{prompt.tags?.[0] || '提示词'}</span>
                     {prompt.category && <span className={styles.subTag}>{prompt.category}</span>}
+                    {/* 👇 新增：把第二、第三个标签也展示出来，并支持点击跳转搜索 */}
+                    {prompt.tags?.slice(1).map((tag: string) => (
+                      <Link 
+                        key={tag} 
+                        href={`/search?q=${encodeURIComponent(tag)}`}
+                        className={styles.subTag}
+                        style={{ textDecoration: 'none', cursor: 'pointer', color: 'var(--cyan)' }}
+                      >
+                        # {tag}
+                      </Link>
+                    ))}
                   </div>
                   <h3 className={styles.cardTitle}>{prompt.title}</h3>
                   <p className={styles.cardDesc}>{prompt.content}</p>

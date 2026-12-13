@@ -113,6 +113,10 @@ export default function ToolsClient({ initialTools }: { initialTools: any[] }) {
             <label style={{ fontSize: '13px', display: 'block', marginBottom: '6px', color: 'var(--text-secondary)' }}>核心功能（多个用逗号分隔）</label>
             <input name="features" defaultValue={editingTool?.features?.join(', ')} placeholder="例如：智能对话, 代码编写" style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-void)', color: 'white' }} />
           </div>
+          <div>
+            <label style={{ fontSize: '13px', display: 'block', marginBottom: '6px', color: 'var(--text-secondary)' }}>标签（多个用逗号分隔）</label>
+            <input name="tags" defaultValue={editingTool?.tags?.join(', ')} placeholder="例如：AI画图, 赛博朋克, 人像" style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-void)', color: 'white' }} />
+          </div>
           
           <div style={{ display: 'flex', gap: '12px', marginTop: '8px' }}>
             {editingTool && (

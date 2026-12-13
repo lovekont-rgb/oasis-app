@@ -99,3 +99,11 @@ export async function deleteToolAction(formData: FormData): Promise<void> {
     await deleteTool(id)
   }
 }
+
+// 解析工具数组和标签数组
+function parseArray(str: string | null) {
+  if (!str) return []
+  return str.split(/[,，]/).map(s => s.trim()).filter(Boolean)
+}
+// 插入或更新的时候加上：
+tags: parseArray(formData.get('tags') as string)

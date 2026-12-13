@@ -156,7 +156,13 @@ export default function PortfolioClient({
                   <p style={{ fontSize: 13, color: 'var(--text-dim)', marginBottom: 16 }}>
                     {item.category}
                   </p>
-                  
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }} onClick={e => e.stopPropagation()}>
+                    {item.tags?.map((tag: string) => (
+                      <Link key={tag} href={`/search?q=${encodeURIComponent(tag)}`} style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '100px', background: 'rgba(0,212,255,0.05)', color: 'var(--cyan)', textDecoration: 'none', border: '1px solid rgba(0,212,255,0.2)' }}>
+                        # {tag}
+                      </Link>
+                    ))}
+                  </div>
                   <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--border-subtle)', paddingTop: 16 }}>
                     
                     {/* 点击跳转作者主页 */}

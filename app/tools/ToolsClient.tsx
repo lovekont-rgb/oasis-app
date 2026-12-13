@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import Link from 'next/link' // 新增引入 Link
+import Link from 'next/link'
 import styles from './tools.module.css'
 
 export default function ToolsClient({ initialTools }: { initialTools: any[] }) {
@@ -9,7 +9,6 @@ export default function ToolsClient({ initialTools }: { initialTools: any[] }) {
 
   const filteredTools = initialTools.filter((t) => {
     const matchCat = activeCat === 'all' || t.category === activeCat
-    // 修复隐患：使用 ?. 防止 description 为空时报错
     const matchQuery = !query || t.name.toLowerCase().includes(query.toLowerCase()) || t.description?.includes(query)
     return matchCat && matchQuery
   })
@@ -39,12 +38,11 @@ export default function ToolsClient({ initialTools }: { initialTools: any[] }) {
 
       <div className={styles.grid}>
         {filteredTools.map((tool) => (
-          /* 把外层 div 换成 Link，保留 ui-card 样式 */
           <Link 
             key={tool.id} 
             href={`/tools/${tool.id}`} 
             className="ui-card"
-            style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}
+            style={{ textDecoration: 'none', color: 'inherit', display: 'flex', flexDirection: 'column' }}
           >
             <div className={styles.cardHead}>
               <h3 className={styles.cardName}>{tool.name}</h3>
@@ -52,7 +50,22 @@ export default function ToolsClient({ initialTools }: { initialTools: any[] }) {
                 {tool.pricing}
               </span>
             </div>
-            <p className={styles.cardDesc}>{tool.description}</p>
+            <p className={styles.cardDesc} style={{ flex: 1 }}>{tool.description}</p>
+            
+            {/* 标签区域 */}
+            {tool.tags && tool.tags.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '16px' }} onClick={(e) => e.preventDefault()}>
+                {tool.tags.map((tag: string) => (
+                  <Link 
+                    key={tag} 
+                    href={`/search?q=${encodeURIComponent(tag)}`}
+                    style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '100px', background: 'rgba(255,255,255,0.05)', color: 'var(--text-dim)', textDecoration: 'none', border: '1px solid var(--border-subtle)', transition: '0.2s' }}
+                  >
+                    # {tag}
+                  </Link>
+                ))}
+              </div>
+            )}
           </Link>
         ))}
       </div>
