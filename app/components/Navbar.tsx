@@ -15,8 +15,10 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [user, setUser] = useState<any>(initialUser)
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
+  
   const dropdownRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLDivElement>(null)
+  const searchBtnRef = useRef<HTMLButtonElement>(null) // 👈 新增：搜索按钮的专属 Ref
 
   const [query, setQuery] = useState('')
   const [history, setHistory] = useState<string[]>([])
@@ -54,9 +56,12 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
         setIsDropdownOpen(false)
       }
       
-      // 处理搜索下拉
+      // 【核心修复】：判断点击是否在搜索框外
       if (searchRef.current && !searchRef.current.contains(target)) {
-        setIsSearchOpen(false)
+        // 如果点击的也不是搜索按钮本身，才关闭搜索框
+        if (searchBtnRef.current && !searchBtnRef.current.contains(target)) {
+          setIsSearchOpen(false)
+        }
       }
     }
     
@@ -130,11 +135,11 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
         </nav>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '20px', zIndex: 2 }}>
+          
+          {/* 👇 绑定 searchBtnRef，去掉 stopPropagation，完全靠外部监听器拦截 */}
           <button 
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsSearchOpen(!isSearchOpen);
-            }} 
+            ref={searchBtnRef}
+            onClick={() => setIsSearchOpen(!isSearchOpen)} 
             style={{ background: 'none', border: 'none', color: isSearchOpen ? 'var(--cyan)' : 'var(--text-secondary)', fontSize: '14px', cursor: 'pointer', fontWeight: 500, transition: '0.3s' }}
           >
             搜索
@@ -178,6 +183,7 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
         {isSearchOpen && (
           <div 
             ref={searchRef} 
+            // 搜索框内部的点击不冒泡，防止误触外部关闭
             onClick={(e) => e.stopPropagation()}
             style={{ position: 'absolute', top: '100%', left: 0, right: 0, padding: '20px 24px', background: 'var(--nav-bg)', backdropFilter: 'blur(20px)', borderBottom: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', alignItems: 'center', boxShadow: '0 10px 30px rgba(0,0,0,0.5)', animation: 'fadeInDown 0.3s ease' }}
           >
@@ -190,7 +196,6 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
                 autoFocus 
                 style={{ width: '100%', padding: '14px 20px 14px 48px', borderRadius: '100px', background: 'var(--bg-void)', border: '1px solid var(--border-glow)', color: 'var(--text-primary)', fontSize: '15px', outline: 'none', boxShadow: '0 0 20px rgba(0,212,255,0.1)' }} 
               />
-              {/* 👇 换成了文字“搜” */}
               <span style={{ position: 'absolute', left: '18px', top: '50%', transform: 'translateY(-50%)', color: 'var(--cyan)', fontSize: '14px', fontWeight: 'bold' }}>搜</span>
             </form>
 
@@ -204,7 +209,6 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {history.map(h => (
                       <span key={h} onClick={() => handleSearchSubmit(new Event('click') as any, h)} style={{ fontSize: '14px', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
-                        {/* 👇 删掉了之前的钟表图标 */}
                         {h}
                       </span>
                     ))}
