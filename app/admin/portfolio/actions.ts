@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { requireAdmin } from '@/lib/auth/require-admin'
 
 function parseData(formData: FormData) {
   const toolsStr = formData.get('tools') as string
@@ -19,6 +20,9 @@ function parseData(formData: FormData) {
 }
 
 export async function createPortfolio(formData: FormData): Promise<void> {
+  const admin = await requireAdmin()
+  if (!admin.ok) throw new Error('无权限操作')
+
   const supabase = await createClient()
   await supabase.from('portfolios').insert({
     ...parseData(formData),
@@ -30,6 +34,9 @@ export async function createPortfolio(formData: FormData): Promise<void> {
 }
 
 export async function updatePortfolio(id: number, formData: FormData): Promise<void> {
+  const admin = await requireAdmin()
+  if (!admin.ok) throw new Error('无权限操作')
+
   const supabase = await createClient()
   await supabase.from('portfolios').update(parseData(formData)).eq('id', id)
   revalidatePath('/admin/portfolio')
@@ -39,6 +46,9 @@ export async function updatePortfolio(id: number, formData: FormData): Promise<v
 }
 
 export async function deletePortfolioAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin()
+  if (!admin.ok) throw new Error('无权限操作')
+
   const id = Number(formData.get('id'))
   const supabase = await createClient()
   await supabase.from('portfolios').delete().eq('id', id)

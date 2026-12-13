@@ -1,6 +1,7 @@
 'use server'
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { requireAdmin } from '@/lib/auth/require-admin'
 
 function parseArray(text: string) {
   return text ? text.split('\n').map(t => t.trim()).filter(t => t !== '') : []
@@ -23,6 +24,9 @@ function getFormData(formData: FormData) {
 }
 
 export async function createPath(formData: FormData) {
+  const admin = await requireAdmin()
+  if (!admin.ok) return { success: false, error: '无权限操作' }
+
   const supabase = await createClient()
   const { error } = await supabase.from('learning_paths').insert(getFormData(formData))
   if (error) return { success: false, error: error.message }
@@ -31,6 +35,9 @@ export async function createPath(formData: FormData) {
 }
 
 export async function updatePath(id: number, formData: FormData): Promise<void> {
+  const admin = await requireAdmin()
+  if (!admin.ok) throw new Error('无权限操作')
+
   const supabase = await createClient()
   const { error } = await supabase.from('learning_paths').update(getFormData(formData)).eq('id', id)
   if (error) throw new Error(error.message)
@@ -38,6 +45,9 @@ export async function updatePath(id: number, formData: FormData): Promise<void> 
 }
 
 export async function deletePathAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin()
+  if (!admin.ok) throw new Error('无权限操作')
+
   const id = Number(formData.get('id'))
   const supabase = await createClient()
   await supabase.from('learning_paths').delete().eq('id', id)

@@ -2,8 +2,13 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { requireAdmin } from '@/lib/auth/require-admin'
 
+// ============ 社区作品管理 ============
 export async function createWork(formData: FormData) {
+  const admin = await requireAdmin()
+  if (!admin.ok) return { success: false, error: '无权限操作' }
+
   const supabase = await createClient()
   const title = formData.get('title') as string
   const description = formData.get('description') as string
@@ -26,6 +31,9 @@ export async function createWork(formData: FormData) {
 }
 
 export async function deleteWork(id: number): Promise<void> {
+  const admin = await requireAdmin()
+  if (!admin.ok) throw new Error('无权限操作')
+
   const supabase = await createClient()
   const { error } = await supabase.from('community_works').delete().eq('id', id)
   if (error) throw new Error(error.message)
@@ -35,12 +43,18 @@ export async function deleteWork(id: number): Promise<void> {
 }
 
 export async function deleteWorkAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin()
+  if (!admin.ok) throw new Error('无权限操作')
+
   const id = Number(formData.get('id'))
   if (id) await deleteWork(id)
 }
-// --- 以下是新增的周刊和问答 Actions ---
 
+// ============ 周刊管理 ============
 export async function createWeekly(formData: FormData) {
+  const admin = await requireAdmin()
+  if (!admin.ok) return { success: false, error: '无权限操作' }
+
   const supabase = await createClient()
   const vol = formData.get('vol') as string
   const title = formData.get('title') as string
@@ -57,6 +71,9 @@ export async function createWeekly(formData: FormData) {
 }
 
 export async function deleteWeeklyAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin()
+  if (!admin.ok) throw new Error('无权限操作')
+
   const id = Number(formData.get('id'))
   const supabase = await createClient()
   await supabase.from('community_weekly').delete().eq('id', id)
@@ -64,7 +81,11 @@ export async function deleteWeeklyAction(formData: FormData): Promise<void> {
   revalidatePath('/community')
 }
 
+// ============ FAQ 管理 ============
 export async function createFaq(formData: FormData) {
+  const admin = await requireAdmin()
+  if (!admin.ok) return { success: false, error: '无权限操作' }
+
   const supabase = await createClient()
   const question = formData.get('question') as string
   const answer = formData.get('answer') as string
@@ -80,6 +101,9 @@ export async function createFaq(formData: FormData) {
 }
 
 export async function deleteFaqAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin()
+  if (!admin.ok) throw new Error('无权限操作')
+
   const id = Number(formData.get('id'))
   const supabase = await createClient()
   await supabase.from('community_faqs').delete().eq('id', id)

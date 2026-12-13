@@ -2,6 +2,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { requireAdmin } from '@/lib/auth/require-admin'
 
 function parseData(formData: FormData) {
   return {
@@ -17,6 +18,9 @@ function parseData(formData: FormData) {
 }
 
 export async function createWeekly(formData: FormData): Promise<void> {
+  const admin = await requireAdmin()
+  if (!admin.ok) throw new Error('无权限操作')
+
   const supabase = await createClient()
   await supabase.from('community_weekly').insert(parseData(formData))
   revalidatePath('/admin/weekly'); revalidatePath('/community')
@@ -24,6 +28,9 @@ export async function createWeekly(formData: FormData): Promise<void> {
 }
 
 export async function updateWeekly(id: number, formData: FormData): Promise<void> {
+  const admin = await requireAdmin()
+  if (!admin.ok) throw new Error('无权限操作')
+
   const supabase = await createClient()
   await supabase.from('community_weekly').update(parseData(formData)).eq('id', id)
   revalidatePath('/admin/weekly'); revalidatePath('/community')
@@ -32,6 +39,9 @@ export async function updateWeekly(id: number, formData: FormData): Promise<void
 }
 
 export async function deleteWeeklyAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin()
+  if (!admin.ok) throw new Error('无权限操作')
+
   const id = Number(formData.get('id'))
   const supabase = await createClient()
   await supabase.from('community_weekly').delete().eq('id', id)

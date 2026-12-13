@@ -1,8 +1,12 @@
 'use server'
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { requireAdmin } from '@/lib/auth/require-admin'
 
 export async function replyQuestion(id: number, replyText: string) {
+  const admin = await requireAdmin()
+  if (!admin.ok) return { success: false, error: '无权限操作' }
+
   const supabase = await createClient()
   
   if (replyText.length > 1000) {
@@ -25,6 +29,9 @@ export async function replyQuestion(id: number, replyText: string) {
 }
 
 export async function deleteQuestionAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin()
+  if (!admin.ok) throw new Error('无权限操作')
+
   const id = Number(formData.get('id'))
   const supabase = await createClient()
   await supabase.from('community_questions').delete().eq('id', id)

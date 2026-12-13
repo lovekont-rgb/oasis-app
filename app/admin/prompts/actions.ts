@@ -1,8 +1,12 @@
 'use server'
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { requireAdmin } from '@/lib/auth/require-admin'
 
 export async function createPrompt(formData: FormData) {
+  const admin = await requireAdmin()
+  if (!admin.ok) return { success: false, error: '无权限操作' }
+
   const supabase = await createClient()
   const title = formData.get('title') as string
   const category = formData.get('category') as string
@@ -21,12 +25,18 @@ export async function createPrompt(formData: FormData) {
 }
 
 export async function deletePrompt(id: number): Promise<void> {
+  const admin = await requireAdmin()
+  if (!admin.ok) throw new Error('无权限操作')
+
   const supabase = await createClient()
   await supabase.from('prompts').delete().eq('id', id)
   revalidatePath('/admin/prompts'); revalidatePath('/prompts')
 }
 
 export async function deletePromptAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin()
+  if (!admin.ok) throw new Error('无权限操作')
+
   const id = Number(formData.get('id'))
   if (id) await deletePrompt(id)
 }

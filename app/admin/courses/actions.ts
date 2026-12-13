@@ -1,8 +1,12 @@
 'use server'
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { requireAdmin } from '@/lib/auth/require-admin'
 
 export async function createCourse(formData: FormData) {
+  const admin = await requireAdmin()
+  if (!admin.ok) return { success: false, error: '无权限操作' }
+
   const supabase = await createClient()
   const data = {
     title: formData.get('title') as string,
@@ -12,7 +16,7 @@ export async function createCourse(formData: FormData) {
     detailed_description: formData.get('detailed_description') as string,
     prereq: formData.get('prereq') as string,
     access_level: formData.get('access_level') as string || 'public',
-    group_id: formData.get('group_id') ? Number(formData.get('group_id')) : null, // 👈 新增模块归属
+    group_id: formData.get('group_id') ? Number(formData.get('group_id')) : null,
     syllabus: (formData.get('syllabus') as string).split('\n').filter(s => s.trim() !== ''),
     chips: (formData.get('chips') as string).split(/[,，]/).map(c => c.trim()).filter(c => c !== ''),
     chapters: JSON.parse(formData.get('chapters') as string || '[]')
@@ -24,6 +28,9 @@ export async function createCourse(formData: FormData) {
 }
 
 export async function updateCourse(id: number, formData: FormData) {
+  const admin = await requireAdmin()
+  if (!admin.ok) return { success: false, error: '无权限操作' }
+
   const supabase = await createClient()
   const data = {
     title: formData.get('title') as string,
@@ -33,7 +40,7 @@ export async function updateCourse(id: number, formData: FormData) {
     detailed_description: formData.get('detailed_description') as string,
     prereq: formData.get('prereq') as string,
     access_level: formData.get('access_level') as string || 'public',
-    group_id: formData.get('group_id') ? Number(formData.get('group_id')) : null, // 👈 新增模块归属
+    group_id: formData.get('group_id') ? Number(formData.get('group_id')) : null,
     syllabus: (formData.get('syllabus') as string).split('\n').filter(s => s.trim() !== ''),
     chips: (formData.get('chips') as string).split(/[,，]/).map(c => c.trim()).filter(c => c !== ''),
     chapters: JSON.parse(formData.get('chapters') as string || '[]')
@@ -45,6 +52,9 @@ export async function updateCourse(id: number, formData: FormData) {
 }
 
 export async function deleteCourseAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin()
+  if (!admin.ok) throw new Error('无权限操作')
+
   const id = Number(formData.get('id'))
   const supabase = await createClient()
   await supabase.from('courses').delete().eq('id', id)

@@ -1,8 +1,12 @@
 'use server'
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { requireAdmin } from '@/lib/auth/require-admin'
 
 export async function createEngineeringItem(formData: FormData) {
+  const admin = await requireAdmin()
+  if (!admin.ok) return { success: false, error: '无权限操作' }
+
   const supabase = await createClient()
   const { error } = await supabase.from('prompt_engineering').insert({
     type: formData.get('type') as string,
@@ -17,6 +21,9 @@ export async function createEngineeringItem(formData: FormData) {
 }
 
 export async function deleteEngineeringItemAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin()
+  if (!admin.ok) throw new Error('无权限操作')
+
   const id = Number(formData.get('id'))
   const supabase = await createClient()
   await supabase.from('prompt_engineering').delete().eq('id', id)

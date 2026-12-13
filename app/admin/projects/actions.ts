@@ -1,15 +1,16 @@
 'use server'
-
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { requireAdmin } from '@/lib/auth/require-admin'
 
-// 解析数组输入（将多行文本转为数组）
 function parseArray(text: string) {
   return text.split('\n').map(t => t.trim()).filter(t => t !== '')
 }
 
-// ============ 项目管理 ============
 export async function createProject(formData: FormData) {
+  const admin = await requireAdmin()
+  if (!admin.ok) return { success: false, error: '无权限操作' }
+
   const supabase = await createClient()
   const { error } = await supabase.from('project_items').insert({
     tag: formData.get('tag') as string,
@@ -27,14 +28,19 @@ export async function createProject(formData: FormData) {
 }
 
 export async function deleteProjectAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin()
+  if (!admin.ok) throw new Error('无权限操作')
+
   const id = Number(formData.get('id'))
   const supabase = await createClient()
   await supabase.from('project_items').delete().eq('id', id)
   revalidatePath('/admin/projects'); revalidatePath('/projects')
 }
 
-// ============ 市场信号管理 ============
 export async function createSignal(formData: FormData) {
+  const admin = await requireAdmin()
+  if (!admin.ok) return { success: false, error: '无权限操作' }
+
   const supabase = await createClient()
   const { error } = await supabase.from('market_signals').insert({
     title: formData.get('title') as string,
@@ -47,6 +53,9 @@ export async function createSignal(formData: FormData) {
 }
 
 export async function deleteSignalAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin()
+  if (!admin.ok) throw new Error('无权限操作')
+
   const id = Number(formData.get('id'))
   const supabase = await createClient()
   await supabase.from('market_signals').delete().eq('id', id)
