@@ -17,6 +17,7 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLDivElement>(null)
+  const searchBtnRef = useRef<HTMLButtonElement>(null) // 👈 新增：搜索按钮的 ref
 
   const [query, setQuery] = useState('')
   const [history, setHistory] = useState<string[]>([])
@@ -28,7 +29,6 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
     setHistory(savedHistory)
 
     const fetchTags = async () => {
-      // 👇 修复点：正确解构 data
       const [{ data: prompts }, { data: tools }, { data: portfolios }] = await Promise.all([
         supabase.from('prompt_library').select('tags').not('tags', 'is', null).limit(200),
         supabase.from('tools').select('tags').not('tags', 'is', null).limit(100),
@@ -48,9 +48,22 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
     })
 
     const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) setIsDropdownOpen(false)
-      if (searchRef.current && !searchRef.current.contains(event.target as Node)) setIsSearchOpen(false)
+      const target = event.target as Node
+      
+      // 处理头像下拉
+      if (dropdownRef.current && !dropdownRef.current.contains(target)) {
+        setIsDropdownOpen(false)
+      }
+      
+      // 处理搜索下拉：如果点击不在下拉框内，且不在搜索按钮上，才关闭
+      if (
+        searchRef.current && !searchRef.current.contains(target) &&
+        searchBtnRef.current && !searchBtnRef.current.contains(target)
+      ) {
+        setIsSearchOpen(false)
+      }
     }
+    
     document.addEventListener('click', handleClickOutside)
     return () => {
       subscription.unsubscribe()
@@ -121,7 +134,15 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
         </nav>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '20px', zIndex: 2 }}>
-          <button onClick={() => setIsSearchOpen(!isSearchOpen)} style={{ background: 'none', border: 'none', color: isSearchOpen ? 'var(--cyan)' : 'var(--text-secondary)', fontSize: '14px', cursor: 'pointer', fontWeight: 500, transition: '0.3s' }}>搜索</button>
+          {/* 👇 修复点：加上 ref 属性 */}
+          <button 
+            ref={searchBtnRef}
+            onClick={() => setIsSearchOpen(!isSearchOpen)} 
+            style={{ background: 'none', border: 'none', color: isSearchOpen ? 'var(--cyan)' : 'var(--text-secondary)', fontSize: '14px', cursor: 'pointer', fontWeight: 500, transition: '0.3s' }}
+          >
+            搜索
+          </button>
+          
           <ThemeToggle />
           {user && <NotificationBell />}
           
