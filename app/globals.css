@@ -1,6 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@500;700;900&display=swap');
 
-/* 👈 强制锁定 HTML 的初始背景，防止任何白屏闪烁 */
 html {
   background-color: #05070d;
   color-scheme: dark;
@@ -48,11 +47,7 @@ html[data-theme="light"] {
 }
 
 /* ==================== 2. 基础重置与背景 ==================== */
-* { 
-  box-sizing: border-box; 
-  margin: 0; 
-  padding: 0; 
-}
+* { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
   background-color: transparent;
@@ -67,7 +62,6 @@ body {
   transition: background-color 0.35s ease, color 0.35s ease;
 }
 
-/* 背景发光光晕 */
 body::before, body::after {
   content: ''; 
   position: fixed; 
@@ -76,67 +70,47 @@ body::before, body::after {
   z-index: -1; 
   pointer-events: none;
 }
-body::before {
-  width: 700px; height: 700px; top: -280px; left: 50%; transform: translateX(-50%);
-  background: radial-gradient(circle, var(--glow-1), transparent 65%);
-}
-body::after {
-  width: 500px; height: 500px; top: 40%; right: -200px;
-  background: radial-gradient(circle, var(--glow-2), transparent 65%);
-}
+body::before { width: 700px; height: 700px; top: -280px; left: 50%; transform: translateX(-50%); background: radial-gradient(circle, var(--glow-1), transparent 65%); }
+body::after { width: 500px; height: 500px; top: 40%; right: -200px; background: radial-gradient(circle, var(--glow-2), transparent 65%); }
 
-::selection { 
-  background: var(--cyan); 
-  color: #05070d; 
-}
-a { 
-  text-decoration: none; 
-  color: inherit; 
-}
+::selection { background: var(--cyan); color: #05070d; }
+a { text-decoration: none; color: inherit; }
 
 /* ==================== 3. 全局 UI 规范 ==================== */
 
-/* 页面容器 */
 .page-container { 
   max-width: 1120px; 
   margin: 0 auto; 
   padding: 24px 24px 100px; 
 }
 
-/* 导航栏内容容器 */
 .nav-container {
   max-width: 1120px;
   margin: 0 auto;
   width: 100%;
   padding: 16px 24px;
-  display: flex;             /* 改为 flex */
+  display: flex;
   justify-content: space-between;
   align-items: center;
-  position: relative;        /* 为中间导航的绝对定位提供参照 */
+  position: relative;
   box-sizing: border-box;
 }
 
-/* 徽章 */
 .ui-badge {
   display: inline-flex; align-items: center; gap: 8px;
   font-family: 'Orbitron', monospace; font-size: 12px; letter-spacing: 0.15em;
   color: var(--cyan); border: 1px solid var(--border-glow); padding: 6px 16px;
   border-radius: 100px; background: rgba(0, 212, 255, 0.05); margin-bottom: 32px;
 }
-.ui-badge-dot { 
-  width: 6px; height: 6px; border-radius: 50%; 
-  background: var(--cyan); box-shadow: 0 0 10px var(--cyan); 
-}
+.ui-badge-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
 
-/* 主标题 */
 .ui-title { 
   font-family: 'Syne', sans-serif; 
-  font-size: clamp(3rem, 6vw, 4.5rem); 
+  font-size: clamp(2.5rem, 6vw, 4.5rem); 
   font-weight: 800; line-height: 1.15; letter-spacing: -0.03em; 
   margin-bottom: 24px; color: var(--text-primary);
 }
 
-/* 渐变文字 */
 .ui-title-gradient { 
   background: linear-gradient(110deg, var(--cyan), var(--violet)); 
   -webkit-background-clip: text; 
@@ -145,20 +119,17 @@ a {
   color: transparent;
 }
 
-/* 副标题 */
 .ui-subtitle { 
   color: var(--text-secondary); font-size: 16px; line-height: 1.8; 
   max-width: 680px; 
   margin-bottom: 72px; 
 }
 
-/* 区块标题 */
 .ui-section-title { 
   font-family: 'Syne', sans-serif; font-size: 1.8rem; 
   font-weight: 700; margin: 64px 0 32px 0; color: var(--text-primary); 
 }
 
-/* 统一卡片 */
 .ui-card {
   background: var(--surface-card); 
   border: 1px solid var(--border-subtle);
@@ -172,17 +143,22 @@ a {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
 }
 
-/* 网格系统 */
 .ui-grid-4 { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; }
 .ui-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; }
 .ui-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
 
+/* 👇 移动端全局调整 */
 @media (max-width: 768px) {
-  .ui-grid-4, .ui-grid-3, .ui-grid-2 { grid-template-columns: 1fr; }
+  .page-container { padding: 80px 16px 60px; } /* 减少手机端左右边距 */
+  .ui-badge { margin-bottom: 24px; }
+  .ui-title { font-size: clamp(2rem, 8vw, 3rem); margin-bottom: 16px; }
+  .ui-subtitle { font-size: 14px; margin-bottom: 40px; }
+  .ui-section-title { font-size: 1.4rem; margin: 40px 0 20px 0; }
+  .ui-card { padding: 24px; border-radius: 16px; }
+  .ui-grid-4, .ui-grid-3, .ui-grid-2 { grid-template-columns: 1fr; gap: 16px; }
 }
-/* ==================== 全局 404 页面专属特效 ==================== */
 
-/* 故障霓虹字效果 */
+/* ==================== 全局 404 页面专属特效 ==================== */
 .error-code {
   font-family: 'Orbitron', monospace;
   font-size: clamp(8rem, 20vw, 15rem);
@@ -193,18 +169,15 @@ a {
   -webkit-text-stroke: 2px var(--cyan);
   position: relative;
   letter-spacing: 10px;
-  /* 文字发光效果 */
   text-shadow: 0 0 20px rgba(0, 212, 255, 0.4), 0 0 40px rgba(0, 212, 255, 0.2);
   animation: glitch-pulse 3s infinite alternate;
 }
 
-/* 呼吸灯动画 */
 @keyframes glitch-pulse {
   0% { text-shadow: 0 0 10px rgba(0,212,255,0.2); -webkit-text-stroke-color: rgba(0,212,255,0.5); }
   100% { text-shadow: 0 0 30px rgba(0,212,255,0.8), 0 0 60px rgba(123,97,255,0.4); -webkit-text-stroke-color: rgba(0,212,255,1); }
 }
 
-/* 终端命令行框 */
 .terminal-box {
   background: rgba(10, 15, 28, 0.8);
   border: 1px solid var(--border-subtle);
@@ -218,25 +191,11 @@ a {
   color: var(--text-secondary);
   box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.5);
 }
+.terminal-box p { margin-bottom: 8px; line-height: 1.5; }
+.terminal-box p:last-child { margin-bottom: 0; }
+.terminal-cyan { color: var(--cyan); font-weight: bold; }
+.terminal-error { color: #ff4444; }
 
-.terminal-box p {
-  margin-bottom: 8px;
-  line-height: 1.5;
-}
-.terminal-box p:last-child {
-  margin-bottom: 0;
-}
-
-.terminal-cyan {
-  color: var(--cyan);
-  font-weight: bold;
-}
-
-.terminal-error {
-  color: #ff4444;
-}
-
-/* 闪烁光标 */
 .terminal-cursor {
   display: inline-block;
   width: 8px;
@@ -245,29 +204,14 @@ a {
   vertical-align: middle;
   animation: blink 1s step-end infinite;
 }
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
 
-@keyframes blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
-}
 /* ==================== 主题切换按钮防闪烁 ==================== */
-.theme-icon {
-  display: none;
-}
-
-/* 根据 html 上的属性，只显示对应的图标 */
+.theme-icon { display: none; }
 html[data-theme-pref="dark"] .theme-icon[data-icon="dark"],
 html[data-theme-pref="light"] .theme-icon[data-icon="light"],
-html[data-theme-pref="system"] .theme-icon[data-icon="system"] {
-  display: block;
-}
+html[data-theme-pref="system"] .theme-icon[data-icon="system"] { display: block; }
 
 /* ===== 消息通知系统：补充变量 ===== */
-html[data-theme="dark"] {
-  --danger: #ff4444;
-  --danger-bg: rgba(255, 68, 68, 0.12);
-}
-html[data-theme="light"] {
-  --danger: #d93636;
-  --danger-bg: rgba(217, 54, 54, 0.1);
-}
+html[data-theme="dark"] { --danger: #ff4444; --danger-bg: rgba(255, 68, 68, 0.12); }
+html[data-theme="light"] { --danger: #d93636; --danger-bg: rgba(217, 54, 54, 0.1); }

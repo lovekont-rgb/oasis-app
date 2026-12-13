@@ -94,7 +94,7 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 20px;
-  grid-auto-flow: dense; /* 自动填补空隙 */
+  grid-auto-flow: dense;
   align-items: stretch;
 }
 .bentoItem {
@@ -107,9 +107,7 @@
   flex-direction: column; 
   justify-content: space-between;
 }
-.bentoItem:hover { 
-  border-color: var(--border-glow); 
-}
+.bentoItem:hover { border-color: var(--border-glow); }
 .bentoIcon {
   width: 40px; height: 40px; border-radius: 10px;
   background: rgba(0, 212, 255, 0.05); border: 1px solid var(--border-subtle);
@@ -119,19 +117,7 @@
 .bentoItem h3 { font-size: 18px; font-weight: 700; margin-bottom: 10px; color: var(--text-primary); }
 .bentoItem p { font-size: 14px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 20px; }
 
-/* 强制跨两列 */
-.span2 { 
-  grid-column: span 2; 
-}
-
-/* 响应式调整 */
-@media (max-width: 1024px) {
-  .bentoGrid { grid-template-columns: repeat(2, 1fr); }
-}
-@media (max-width: 768px) {
-  .bentoGrid { grid-template-columns: 1fr; }
-  .span2 { grid-column: span 1; }
-}
+.span2 { grid-column: span 2; }
 
 /* 工具预览 */
 .toolPreviewGrid {
@@ -145,41 +131,30 @@
 .toolMini h4 { font-size: 16px; font-weight: 700; margin-bottom: 6px; color: var(--text-primary); }
 .toolMini p { font-size: 13px; color: var(--text-dim); margin: 0; }
 
-@media (max-width: 768px) {
-  .toolPreviewGrid { grid-template-columns: repeat(2, 1fr); }
-}
-
 /* 底部 CTA 强发光横幅 */
 .ctaBox {
   margin-top: 100px; 
   border-radius: 24px; 
-  /* 👈 核心修改：把上下内边距从 80px 降到 60px，直接压扁高度 */
   padding: 60px 40px; 
   text-align: center;
   position: relative;
   overflow: hidden;
-  
-  /* 背景：深色底 + 顶部和底部的极光渐变 */
   background: 
     radial-gradient(ellipse 60% 60% at 50% 0%, rgba(0, 212, 255, 0.12), transparent 70%),
     radial-gradient(ellipse 80% 60% at 50% 100%, rgba(0, 212, 255, 0.08), transparent 70%),
     rgba(6, 11, 20, 0.9);
-  
   border: 1px solid rgba(0, 212, 255, 0.4); 
   box-shadow: 0 0 80px rgba(0, 212, 255, 0.15), inset 0 0 40px rgba(0, 212, 255, 0.08);
-  
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   backdrop-filter: blur(10px);
 }
-
 .ctaBox h2 { 
   font-family: 'Syne', sans-serif; 
   font-size: clamp(2rem, 3.5vw, 2.8rem); 
   font-weight: 800; 
-  /* 👈 稍微缩小标题下方的间距 */
   margin-bottom: 16px; 
   color: #ffffff; 
   letter-spacing: -0.02em;
@@ -187,10 +162,8 @@
   position: relative;
   z-index: 2;
 }
-
 .ctaBox p { 
   color: var(--text-secondary); 
-  /* 👈 稍微缩小副标题下方的间距 */
   margin-bottom: 28px; 
   font-size: 15px; 
   line-height: 1.8;
@@ -198,7 +171,30 @@
   position: relative;
   z-index: 2;
 }
-.ctaBox > a {
-  position: relative;
-  z-index: 2;
+.ctaBox > a { position: relative; z-index: 2; }
+
+/* 👇 新增：移动端响应式调整 */
+@media (max-width: 1024px) {
+  .bentoGrid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 768px) {
+  .heroTitle { font-size: clamp(2.5rem, 10vw, 3.5rem); }
+  .btnGroup { flex-direction: column; width: 100%; gap: 12px; }
+  .btnPrimary, .btnGhost { width: 100%; text-align: center; padding: 16px; }
+  
+  /* 数据统计变成 2x2 网格 */
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
+  .statItem h3 { font-size: 2rem; }
+  
+  .bentoGrid { grid-template-columns: 1fr; }
+  .span2 { grid-column: span 1; }
+  
+  .toolPreviewGrid { grid-template-columns: repeat(2, 1fr); }
+  
+  .ctaBox { padding: 40px 20px; margin-top: 60px; }
+}
+
+@media (max-width: 480px) {
+  .toolPreviewGrid { grid-template-columns: 1fr; }
 }

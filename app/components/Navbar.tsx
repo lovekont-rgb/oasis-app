@@ -13,6 +13,7 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
   const supabase = createClient()
   
   const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [user, setUser] = useState<any>(initialUser)
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
   
@@ -25,7 +26,6 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
   const [allTags, setAllTags] = useState<string[]>([])
   const [suggestions, setSuggestions] = useState<string[]>([])
 
-  // 👇 新增：判断用户是否输入了内容
   const hasQuery = query.trim().length > 0
 
   useEffect(() => {
@@ -75,6 +75,7 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
   useEffect(() => {
     setIsDropdownOpen(false)
     setIsSearchOpen(false)
+    setIsMobileMenuOpen(false)
   }, [pathname])
 
   const handleLogout = () => {
@@ -94,6 +95,7 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
     localStorage.setItem('oasis_search_history', JSON.stringify(newHistory))
     
     setIsSearchOpen(false)
+    setIsMobileMenuOpen(false) // 手机端搜索后收起菜单
     setQuery('')
     router.push(`/search?q=${encodeURIComponent(searchTerm)}`)
   }
@@ -125,7 +127,8 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
           <span style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: 20, letterSpacing: '0.04em', color: 'var(--text-primary)' }}>OASIS</span>
         </Link>
 
-        <nav style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: '24px', fontSize: 14, fontWeight: 500, zIndex: 1 }}>
+        {/* 桌面端导航 */}
+        <nav className="desktop-nav" style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: '24px', fontSize: 14, fontWeight: 500, zIndex: 1 }}>
           {links.map(link => (
             <Link key={link.href} href={link.href} style={{ color: pathname === link.href ? 'var(--text-primary)' : 'var(--text-secondary)', position: 'relative', transition: '0.2s', whiteSpace: 'nowrap' }}>
               {link.name}
@@ -172,13 +175,23 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
               )}
             </div>
           ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginLeft: '8px' }}>
+            <div className="desktop-nav" style={{ display: 'flex', alignItems: 'center', gap: '12px', marginLeft: '8px' }}>
               <Link href="/register" style={{ color: 'var(--text-secondary)', fontSize: '14px', textDecoration: 'none', fontWeight: 500, transition: '0.3s' }}>注册</Link>
               <Link href="/login" style={{ padding: '6px 16px', borderRadius: '100px', border: '1px solid var(--cyan)', color: 'var(--cyan)', fontSize: '14px', textDecoration: 'none', fontWeight: 'bold', transition: '0.3s' }}>登录</Link>
             </div>
           )}
+
+          {/* 👇 新增：移动端汉堡菜单按钮 */}
+          <button 
+            className="mobile-menu-btn"
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            style={{ display: 'none', background: 'transparent', border: 'none', color: 'var(--text-primary)', fontSize: '24px', cursor: 'pointer' }}
+          >
+            {isMobileMenuOpen ? '✕' : '≡'}
+          </button>
         </div>
 
+        {/* 搜索框区域（同之前） */}
         {isSearchOpen && (
           <div 
             ref={searchRef} 
@@ -186,7 +199,6 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
             style={{ position: 'absolute', top: '100%', left: 0, right: 0, padding: '20px 24px', background: 'var(--nav-bg)', backdropFilter: 'blur(20px)', borderBottom: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', alignItems: 'center', boxShadow: '0 10px 30px rgba(0,0,0,0.5)', animation: 'fadeInDown 0.3s ease' }}
           >
             <form onSubmit={(e) => handleSearchSubmit(e, query)} style={{ width: '100%', maxWidth: '600px', position: 'relative', display: 'flex', alignItems: 'center' }}>
-              
               <input 
                 type="text" 
                 value={query}
@@ -197,7 +209,6 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
               />
               <span style={{ position: 'absolute', left: '18px', top: '50%', transform: 'translateY(-50%)', color: 'var(--cyan)', fontSize: '14px', fontWeight: 'bold' }}>搜</span>
               
-              {/* 👇 核心修改：利用 hasQuery 动态切换按钮状态 */}
               <button 
                 type="submit"
                 disabled={!hasQuery}
@@ -209,11 +220,9 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
                   border: hasQuery ? 'none' : '1px solid var(--border-subtle)',
                   fontWeight: 'bold', fontSize: '14px', cursor: hasQuery ? 'pointer' : 'not-allowed',
                   boxShadow: hasQuery ? '0 0 15px rgba(0,212,255,0.3)' : 'none',
-                  opacity: hasQuery ? 1 : 0.4, // 没有内容时变浅
+                  opacity: hasQuery ? 1 : 0.4,
                   transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
                 }}
-                onMouseEnter={(e) => { if (hasQuery) e.currentTarget.style.transform = 'scale(1.05)' }}
-                onMouseLeave={(e) => { if (hasQuery) e.currentTarget.style.transform = 'scale(1)' }}
               >
                 确认
               </button>
@@ -251,10 +260,47 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
             </div>
           </div>
         )}
+
+        {/* 👇 新增：移动端下拉抽屉 */}
+        {isMobileMenuOpen && (
+          <div 
+            style={{
+              position: 'absolute', top: '100%', left: 0, right: 0,
+              background: 'var(--nav-bg)', backdropFilter: 'blur(20px)',
+              borderBottom: '1px solid var(--border-subtle)',
+              boxShadow: '0 10px 30px rgba(0,0,0,0.5)',
+              display: 'flex', flexDirection: 'column', padding: '24px',
+              maxHeight: 'calc(100vh - 72px)', overflowY: 'auto',
+              animation: 'fadeInDown 0.3s ease'
+            }}
+          >
+            <nav style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '24px' }}>
+              {links.map(link => (
+                <Link key={link.href} href={link.href} style={{ fontSize: '16px', fontWeight: pathname === link.href ? 'bold' : 'normal', color: pathname === link.href ? 'var(--cyan)' : 'var(--text-primary)' }}>
+                  {link.name}
+                </Link>
+              ))}
+            </nav>
+
+            {!user && (
+              <div style={{ display: 'flex', gap: '16px', marginTop: '16px', paddingTop: '16px', borderTop: '1px solid var(--border-subtle)' }}>
+                <Link href="/login" style={{ flex: 1, padding: '12px', textAlign: 'center', background: 'var(--cyan)', color: '#05070d', borderRadius: '100px', fontWeight: 'bold', textDecoration: 'none' }}>登录</Link>
+                <Link href="/register" style={{ flex: 1, padding: '12px', textAlign: 'center', border: '1px solid var(--cyan)', color: 'var(--cyan)', borderRadius: '100px', fontWeight: 'bold', textDecoration: 'none' }}>注册</Link>
+              </div>
+            )}
+          </div>
+        )}
       </div>
+
       <style dangerouslySetInnerHTML={{__html: `
         @keyframes fadeInDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
         .dropdown-item:hover { background: rgba(0, 212, 255, 0.1) !important; }
+        
+        /* 移动端响应式代码 */
+        @media (max-width: 900px) {
+          .desktop-nav { display: none !important; }
+          .mobile-menu-btn { display: block !important; }
+        }
       `}} />
     </header>
   )
