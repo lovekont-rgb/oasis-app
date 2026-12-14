@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { approvePortfolio, rejectPortfolio, approveQuestion, rejectQuestion } from './actions';
+import { toast } from '@/app/components/Toast';
 
 export default function ReviewClient({ 
   initialPortfolios, 
@@ -29,15 +30,16 @@ export default function ReviewClient({
     if (res.success) {
       if (type === 'portfolio') setPortfolios(prev => prev.filter(p => p.id !== id));
       else setQuestions(prev => prev.filter(q => q.id !== id));
+      toast.success(type === 'portfolio' ? '作品已通过审核' : '提问已通过审核');
       router.refresh();
     } else {
-      alert(res.error || '操作失败');
+      toast.error(res.error || '操作失败');
     }
   };
 
   const handleReject = async () => {
     if (!rejectReason.trim()) {
-      alert('必须填写驳回理由');
+      toast.warning('必须填写驳回理由');
       return;
     }
     if (!rejectId || !tab) return;
@@ -53,9 +55,10 @@ export default function ReviewClient({
       else setQuestions(prev => prev.filter(q => q.id !== rejectId));
       setRejectId(null);
       setRejectReason('');
+      toast.success(tab === 'portfolio' ? '作品已驳回' : '提问已驳回');
       router.refresh();
     } else {
-      alert(res.error || '操作失败');
+      toast.error(res.error || '操作失败');
     }
   };
 
@@ -95,7 +98,7 @@ export default function ReviewClient({
           ) : (
             portfolios.map(item => (
               <div key={item.id} style={cardStyle}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
                   <div>
                     <h3 style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 8, color: 'var(--text-primary)' }}>
                       {item.title}
@@ -130,7 +133,7 @@ export default function ReviewClient({
           ) : (
             questions.map(item => (
               <div key={item.id} style={cardStyle}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
                   <div>
                     <h3 style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 8, color: 'var(--text-primary)' }}>
                       {item.title}
@@ -153,7 +156,6 @@ export default function ReviewClient({
         </div>
       )}
 
-      {/* 驳回弹窗 */}
       {rejectId && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)', zIndex: 99999, display: 'grid', placeItems: 'center' }}>
           <div style={{ background: 'var(--bg-void)', border: '1px solid var(--border-subtle)', borderRadius: 16, padding: 24, width: '100%', maxWidth: 400 }}>
