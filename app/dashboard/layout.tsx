@@ -17,17 +17,20 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <div className={styles.dashboardLayout}>
-      {/* 👇 防 BFCache 倒退的拦截脚本 */}
       <script dangerouslySetInnerHTML={{ __html: `
         window.addEventListener('pageshow', function(event) {
           if (event.persisted) window.location.reload();
         });
       `}} />
       
+      {/* 手机端菜单开关 */}
+      <input type="checkbox" id="dash-menu-toggle" className={styles.menuToggleInput} />
+      
       <aside className={styles.sidebar}>
         <div style={{ fontFamily: 'Syne, sans-serif', fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '32px', display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{ width: 28, height: 28, borderRadius: 8, background: 'linear-gradient(135deg, var(--cyan), var(--violet))', display: 'grid', placeItems: 'center', fontSize: '14px', color: '#05070d', fontWeight: 900 }}>O</div>
           个人创作中心
+          <label htmlFor="dash-menu-toggle" className={styles.closeMenuBtn}>✕</label>
         </div>
 
         <div className={styles.userProfile}>
@@ -55,8 +58,24 @@ export default async function DashboardLayout({ children }: { children: React.Re
       </aside>
 
       <main className={styles.mainContent}>
+        {/* 👇 手机端顶部菜单栏 */}
+        <div className={styles.mobileHeader}>
+          <label htmlFor="dash-menu-toggle" className={styles.hamburgerBtn}>≡</label>
+          <span style={{ fontWeight: 'bold' }}>个人中心</span>
+        </div>
         {children}
       </main>
+
+      <style dangerouslySetInnerHTML={{__html: `
+        .mobileHeader { display: none; }
+        @media (max-width: 900px) {
+          .mobileHeader {
+            display: flex; align-items: center; gap: 16px;
+            padding: 16px 20px; border-bottom: 1px solid var(--border-subtle);
+            margin-bottom: 20px;
+          }
+        }
+      `}} />
     </div>
   )
 }

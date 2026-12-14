@@ -56,7 +56,7 @@ export default function ToolsClient({ initialTools }: { initialTools: any[] }) {
   }
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '32px' }}>
+    <div className="admin-responsive-grid">
       
       {/* 左侧：表单 */}
       <div className="ui-card" style={{ height: 'fit-content' }}>

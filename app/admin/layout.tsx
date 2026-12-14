@@ -20,52 +20,57 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className={styles.adminLayout}>
-      {/* 👇 防 BFCache 倒退的拦截脚本 */}
+      {/* 防 BFCache 倒退的拦截脚本 */}
       <script dangerouslySetInnerHTML={{ __html: `
         window.addEventListener('pageshow', function(event) {
           if (event.persisted) window.location.reload();
         });
       `}} />
 
+      {/* 手机端纯 CSS 开关 */}
+      <input type="checkbox" id="mobile-menu-toggle" className={styles.menuToggleInput} />
+      
       <aside className={styles.sidebar}>
         <div className={styles.logoArea}>
           <div className={styles.logoMark}>O</div>
           OASIS Admin
+          {/* 手机端关闭按钮 */}
+          <label htmlFor="mobile-menu-toggle" className={styles.closeMenuBtn}>✕</label>
         </div>
 
         <div className={styles.menuGroup}>
           <div className={styles.menuTitle}>网站管理</div>
-          <Link href="/admin" className={`${styles.menuItem}`}>📊 数据概览</Link>
-          <Link href="/admin/review" className={`${styles.menuItem}`}>🛡️ 内容安全审核</Link>
-          <Link href="/admin/site/about" className={`${styles.menuItem}`}>🏢 关于我们</Link>
-          <Link href="/admin/site/contact" className={`${styles.menuItem}`}>✉️ 联系我们</Link>
-          <Link href="/admin/site/privacy" className={`${styles.menuItem}`}>📜 隐私政策</Link>
-          <Link href="/admin/messages" className={`${styles.menuItem}`}>💬 留言管理</Link>
+          <Link href="/admin" className={styles.menuItem}>📊 数据概览</Link>
+          <Link href="/admin/review" className={styles.menuItem}>🛡️ 内容安全审核</Link>
+          <Link href="/admin/site/about" className={styles.menuItem}>🏢 关于我们</Link>
+          <Link href="/admin/site/contact" className={styles.menuItem}>✉️ 联系我们</Link>
+          <Link href="/admin/site/privacy" className={styles.menuItem}>📜 隐私政策</Link>
+          <Link href="/admin/messages" className={styles.menuItem}>💬 留言管理</Link>
           
           {(isSuperAdmin || isAdmin) && (
-            <Link href="/admin/users" className={`${styles.menuItem}`}>👥 用户权限管理</Link>
+            <Link href="/admin/users" className={styles.menuItem}>👥 用户权限管理</Link>
           )}
 
           <div className={styles.menuTitle}>核心内容管理</div>
-          <Link href="/admin/prompt-engineering" className={`${styles.menuItem}`}>📐 提示词工程配置</Link>
-          <Link href="/admin/tools" className={`${styles.menuItem}`}>🛠️ 工具矩阵</Link>
-          <Link href="/admin/course-groups" className={`${styles.menuItem}`}>🗂️ 课程大模块管理</Link>
-          <Link href="/admin/courses" className={`${styles.menuItem}`}>🎓 课程与资源</Link>
-          <Link href="/admin/projects" className={`${styles.menuItem}`}>💼 项目实战</Link>
-          <Link href="/admin/community" className={`${styles.menuItem}`}>🌐 社区管理</Link>
+          <Link href="/admin/prompt-engineering" className={styles.menuItem}>📐 提示词工程配置</Link>
+          <Link href="/admin/tools" className={styles.menuItem}>🛠️ 工具矩阵</Link>
+          <Link href="/admin/course-groups" className={styles.menuItem}>🗂️ 课程大模块管理</Link>
+          <Link href="/admin/courses" className={styles.menuItem}>🎓 课程与资源</Link>
+          <Link href="/admin/projects" className={styles.menuItem}>💼 项目实战</Link>
+          <Link href="/admin/community" className={styles.menuItem}>🌐 社区管理</Link>
 
           <div className={styles.menuTitle}>教学与互动管理</div>
-          <Link href="/admin/paths" className={`${styles.menuItem}`}>🛣️ 学习路径配置</Link>
-          <Link href="/admin/prompt-library" className={`${styles.menuItem}`}>🖼️ 瀑布流提示词库</Link>
-          <Link href="/admin/project-details" className={`${styles.menuItem}`}>📋 项目详情配置</Link>
-          <Link href="/admin/portfolio" className={`${styles.menuItem}`}>🎨 作品广场管理</Link>
-          <Link href="/admin/weekly" className={`${styles.menuItem}`}>📰 AI 周刊管理</Link>
-          <Link href="/admin/qa" className={`${styles.menuItem}`}>🙋 问答互助管理</Link>
-          <Link href="/admin/progress" className={`${styles.menuItem}`}>📈 学习进度看板</Link>
+          <Link href="/admin/paths" className={styles.menuItem}>🛣️ 学习路径配置</Link>
+          <Link href="/admin/prompt-library" className={styles.menuItem}>🖼️ 瀑布流提示词库</Link>
+          <Link href="/admin/project-details" className={styles.menuItem}>📋 项目详情配置</Link>
+          <Link href="/admin/portfolio" className={styles.menuItem}>🎨 作品广场管理</Link>
+          <Link href="/admin/weekly" className={styles.menuItem}>📰 AI 周刊管理</Link>
+          <Link href="/admin/qa" className={styles.menuItem}>🙋 问答互助管理</Link>
+          <Link href="/admin/progress" className={styles.menuItem}>📈 学习进度看板</Link>
           
           <div className={styles.menuTitle}>个人中心</div>
-          <Link href="/dashboard" className={`${styles.menuItem}`}>💼 返回创作中心</Link>
-          <Link href="/dashboard/settings" className={`${styles.menuItem}`}>⚙️ 个人设置</Link>
+          <Link href="/dashboard" className={styles.menuItem}>💼 返回创作中心</Link>
+          <Link href="/dashboard/settings" className={styles.menuItem}>⚙️ 个人设置</Link>
         </div>
 
         <Link href="/" className={styles.backBtn}>← 返回网站前台</Link>
@@ -73,7 +78,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
       <main className={styles.mainContent}>
         <header className={styles.topbar}>
-          <div className={styles.topbarTitle}>后台管理系统</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            {/* 手机端汉堡菜单按钮 */}
+            <label htmlFor="mobile-menu-toggle" className={styles.hamburgerBtn}>≡</label>
+            <div className={styles.topbarTitle}>后台管理系统</div>
+          </div>
           <div className={styles.userInfo} style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             <span style={{ color: isSuperAdmin ? '#ffd700' : 'var(--cyan)' }}>
               👤 {isSuperAdmin ? '超级管理员' : '普通管理员'}

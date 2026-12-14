@@ -107,7 +107,7 @@ export default function CoursesClient({ initialCourses, groups }: { initialCours
   }
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '32px' }}>
+    <div className="admin-responsive-grid">
       {/* 左侧表单 */}
       <div className="ui-card" style={{ height: 'fit-content', maxHeight: '90vh', overflowY: 'auto' }}>
         <h3 style={{ fontSize: '1.2rem', marginBottom: '20px', color: 'var(--cyan)' }}>

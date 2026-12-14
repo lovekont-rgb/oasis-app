@@ -5,7 +5,6 @@ import { Metadata } from 'next'
 
 export const instant = false
 
-// 【SEO新增】
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const resolvedParams = await params
   const pathId = Number(resolvedParams.id)
@@ -36,13 +35,13 @@ export default async function PathDetailPage({ params }: { params: Promise<{ id:
         <Link href="/paths" style={{ color: 'var(--cyan)' }}>学习路径</Link> / {path.num} {path.title}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '40px', alignItems: 'start' }}>
+      <div className="responsive-grid">
         <div>
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '24px', marginBottom: '20px' }}>
-            <span style={{ fontSize: '6rem', fontWeight: 900, fontFamily: 'Orbitron', color: 'transparent', WebkitTextStroke: '2px rgba(0,212,255,0.3)', lineHeight: 0.8 }}>{path.num}</span>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '24px', marginBottom: '20px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 'clamp(4rem, 8vw, 6rem)', fontWeight: 900, fontFamily: 'Orbitron', color: 'transparent', WebkitTextStroke: '2px rgba(0,212,255,0.3)', lineHeight: 0.8 }}>{path.num}</span>
             <div>
               <div className="ui-badge" style={{ marginBottom: '12px' }}><span className="ui-badge-dot"></span>LEARNING STAGE</div>
-              <h1 className="ui-title" style={{ fontSize: '3rem', marginBottom: '8px' }}>{path.title}</h1>
+              <h1 className="ui-title" style={{ fontSize: 'clamp(2rem, 5vw, 3rem)', marginBottom: '8px' }}>{path.title}</h1>
               <p style={{ color: 'var(--cyan)', fontFamily: 'Orbitron', fontSize: '14px', letterSpacing: '0.05em' }}>{path.subtitle}</p>
             </div>
           </div>
@@ -69,7 +68,7 @@ export default async function PathDetailPage({ params }: { params: Promise<{ id:
           </div>
         </div>
 
-        <div style={{ position: 'sticky', top: '100px' }}>
+        <div className="sticky-sidebar">
           <div className="ui-card" style={{ marginBottom: '24px' }}>
             <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '20px' }}>通关标准</h3>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -90,7 +89,7 @@ export default async function PathDetailPage({ params }: { params: Promise<{ id:
         </div>
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '80px', paddingTop: '32px', borderTop: '1px solid var(--border-subtle)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '80px', paddingTop: '32px', borderTop: '1px solid var(--border-subtle)', flexWrap: 'wrap', gap: '20px' }}>
         {prevPath ? (
           <Link href={`/paths/${prevPath.id}`} style={{ color: 'var(--text-secondary)', textDecoration: 'none', display: 'flex', flexDirection: 'column', gap: '4px' }}>
             <span style={{ fontSize: '12px' }}>← 上一阶段</span><span style={{ fontSize: '16px', color: 'var(--text-primary)', fontWeight: 'bold' }}>{prevPath.num} {prevPath.title}</span>
