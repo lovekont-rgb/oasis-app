@@ -6,12 +6,21 @@ export const instant = false
 export default async function AdminDashboard() {
   const supabase = await createClient()
 
-  // 并行获取各项数据的真实数量
-  const [ { count: courseCount }, { count: toolCount }, { count: promptCount } ] = await Promise.all([
+  const [
+    { count: courseCount },
+    { count: toolCount },
+    { count: promptCount },
+    { count: pendingPortfolioCount },
+    { count: pendingQuestionCount },
+  ] = await Promise.all([
     supabase.from('courses').select('*', { count: 'exact', head: true }),
     supabase.from('tools').select('*', { count: 'exact', head: true }),
-    supabase.from('prompts').select('*', { count: 'exact', head: true })
+    supabase.from('prompts').select('*', { count: 'exact', head: true }),
+    supabase.from('portfolios').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+    supabase.from('community_questions').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
   ])
+
+  const pendingTotal = (pendingPortfolioCount || 0) + (pendingQuestionCount || 0)
 
   return (
     <div>
@@ -22,7 +31,7 @@ export default async function AdminDashboard() {
         这里是 OASIS 的核心控制台。你可以在这里管理网站的所有动态内容。
       </p>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '24px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '24px' }}>
         <div className="ui-card" style={{ padding: '24px' }}>
           <h3 style={{ color: 'var(--text-secondary)', fontSize: '14px', marginBottom: '8px' }}>已上架课程</h3>
           <p style={{ fontSize: '32px', fontWeight: 800, color: 'var(--cyan)' }}>{courseCount || 0}</p>
@@ -35,6 +44,25 @@ export default async function AdminDashboard() {
           <h3 style={{ color: 'var(--text-secondary)', fontSize: '14px', marginBottom: '8px' }}>收录 AI 工具</h3>
           <p style={{ fontSize: '32px', fontWeight: 800, color: 'var(--cyan)' }}>{toolCount || 0}</p>
         </div>
+
+        <Link href="/admin/review" style={{ textDecoration: 'none' }}>
+          <div
+            className="ui-card"
+            style={{
+              padding: '24px',
+              cursor: 'pointer',
+              borderColor: pendingTotal > 0 ? 'var(--warn)' : undefined,
+            }}
+          >
+            <h3 style={{ color: 'var(--text-secondary)', fontSize: '14px', marginBottom: '8px' }}>当前待审核</h3>
+            <p style={{ fontSize: '32px', fontWeight: 800, color: pendingTotal > 0 ? 'var(--warn)' : 'var(--cyan)' }}>
+              {pendingTotal}
+            </p>
+            <p style={{ fontSize: '12px', color: 'var(--text-dim)', marginTop: '8px' }}>
+              作品 {pendingPortfolioCount || 0} · 提问 {pendingQuestionCount || 0}
+            </p>
+          </div>
+        </Link>
       </div>
     </div>
   )

@@ -28,11 +28,23 @@ export async function submitQuestion(formData: FormData) {
 
   const { error } = await supabase.from('community_questions').insert({
     user_id: user.id, user_name: userName, title, content, ip_location: ipLocation,
-    status: 'pending' // 👈 强制待审
+    status: 'pending'
   })
   
   if (error) return { success: false, error: error.message }
-  revalidatePath('/community/qa'); revalidatePath('/dashboard/qa')
+
+  try {
+    await supabase.rpc('notify_admins', {
+      p_type: 'pending_question',
+      p_content: `提问：${title}`,
+    })
+  } catch {
+    // 通知失败不影响提交
+  }
+
+  revalidatePath('/community/qa')
+  revalidatePath('/dashboard/qa')
+  revalidatePath('/admin/review')
   return { success: true }
 }
 
