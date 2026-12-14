@@ -215,3 +215,26 @@ html[data-theme-pref="system"] .theme-icon[data-icon="system"] { display: block;
 /* ===== 消息通知系统：补充变量 ===== */
 html[data-theme="dark"] { --danger: #ff4444; --danger-bg: rgba(255, 68, 68, 0.12); }
 html[data-theme="light"] { --danger: #d93636; --danger-bg: rgba(217, 54, 54, 0.1); }
+
+/* ==================== 移动端详情页通用布局 ==================== */
+.responsive-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 40px;
+  align-items: start;
+}
+
+.sticky-sidebar {
+  position: sticky;
+  top: 100px;
+}
+
+@media (max-width: 900px) {
+  .responsive-grid {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+  .sticky-sidebar {
+    position: static; /* 手机端取消吸顶，避免遮挡内容 */
+  }
+}

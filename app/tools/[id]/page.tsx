@@ -8,14 +8,12 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
   const { id } = await params
   const supabase = await createClient()
 
-  // 1. 查询当前工具详情
   const { data: tool } = await supabase.from('tools').select('*').eq('id', id).single()
   
   if (!tool) {
     notFound()
   }
 
-  // 2. 查询同类推荐工具
   const { data: relatedTools } = await supabase
     .from('tools')
     .select('id, name, description, pricing')
@@ -23,7 +21,6 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
     .neq('id', id)
     .limit(3)
 
-  // 3. 分类和定价的 UI 映射
   const catMap: Record<string, string> = {
     text: '文本生成', image: '图像生成', video: '视频生成',
     code: '代码开发', audio: '音频处理', office: '办公效率'
@@ -35,18 +32,16 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
   return (
     <main className="page-container" style={{ paddingTop: '40px', minHeight: '100vh' }}>
       
-      {/* 面包屑导航 */}
       <div style={{ marginBottom: '24px', fontSize: '14px', color: 'var(--text-dim)' }}>
         <Link href="/tools" style={{ color: 'var(--text-dim)', textDecoration: 'none' }}>工具矩阵</Link>
         <span style={{ margin: '0 8px' }}>/</span>
         <span style={{ color: 'var(--cyan)' }}>{tool.name}</span>
       </div>
 
-      {/* 顶部标题区 */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '20px', marginBottom: '40px' }}>
-        <div>
+        <div style={{ flex: 1, minWidth: '280px' }}>
           <h1 style={{ 
-            fontSize: '3rem', 
+            fontSize: 'clamp(2rem, 5vw, 3rem)', 
             fontWeight: '900', 
             margin: '0 0 16px 0', 
             color: 'var(--text-primary)',
@@ -68,21 +63,20 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
           </div>
         </div>
 
-        {/* 立即访问按钮 */}
-        <div style={{ display: 'flex', alignItems: 'center', marginTop: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', marginTop: '12px', width: '100%', sm: { width: 'auto' } }}>
           {tool.website_url ? (
             <a href={tool.website_url} target="_blank" rel="noopener noreferrer" className="ui-button" style={{
-              padding: '12px 32px', borderRadius: '100px', background: 'var(--cyan)', color: '#05070d',
+              padding: '14px 32px', borderRadius: '100px', background: 'var(--cyan)', color: '#05070d',
               fontWeight: 'bold', textDecoration: 'none', display: 'inline-block', boxShadow: '0 0 20px rgba(0,212,255,0.3)',
-              transition: 'transform 0.2s', cursor: 'pointer'
+              transition: 'transform 0.2s', cursor: 'pointer', width: '100%', textAlign: 'center'
             }}>
               🚀 立即访问官网 ↗
             </a>
           ) : (
             <span style={{
-              padding: '12px 32px', borderRadius: '100px', background: 'rgba(255,255,255,0.05)', 
+              padding: '14px 32px', borderRadius: '100px', background: 'rgba(255,255,255,0.05)', 
               color: 'var(--text-dim)', border: '1px solid var(--border-subtle)',
-              fontWeight: 'bold', display: 'inline-block', cursor: 'not-allowed'
+              fontWeight: 'bold', display: 'inline-block', cursor: 'not-allowed', width: '100%', textAlign: 'center'
             }}>
               暂无直达链接
             </span>
@@ -90,11 +84,9 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
         </div>
       </div>
 
-      {/* 主体：双栏内容区 */}
-      {/* alignItems: 'stretch' 确保左右两栏高度一致 */}
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '40px', alignItems: 'stretch' }}>
+      {/* 👇 替换为通用响应式类 */}
+      <div className="responsive-grid">
         
-        {/* 左栏 */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
           <div className="ui-card" style={{ padding: '32px' }}>
             <h2 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '20px', color: 'var(--text-primary)' }}>📖 工具介绍</h2>
@@ -107,7 +99,6 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
             )}
           </div>
 
-          {/* 左栏底块：flex: 1 自动撑满剩余空间 */}
           <div className="ui-card" style={{ padding: '32px', flex: 1, display: 'flex', flexDirection: 'column' }}>
             <h2 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '20px', color: 'var(--text-primary)' }}>✨ 核心功能</h2>
             {tool.features && tool.features.length > 0 ? (
@@ -124,7 +115,6 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
           </div>
         </div>
 
-        {/* 右栏 */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
           <div className="ui-card" style={{ padding: '24px' }}>
@@ -154,7 +144,6 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
             )}
           </div>
 
-          {/* 【新增块 4】：使用建议，加 flex: 1 自动撑满高度，完美对齐左侧底部 */}
           <div className="ui-card" style={{ padding: '24px', flex: 1, display: 'flex', flexDirection: 'column' }}>
             <h3 style={{ fontSize: '1.2rem', fontWeight: 'bold', marginBottom: '16px', color: 'var(--text-primary)' }}>💡 使用建议</h3>
             <ul style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: 1.8, paddingLeft: '20px', margin: 0, flex: 1 }}>
@@ -167,7 +156,6 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
         </div>
       </div>
 
-      {/* 底部：相关推荐 */}
       {relatedTools && relatedTools.length > 0 && (
         <div style={{ marginTop: '80px', borderTop: '1px solid var(--border-subtle)', paddingTop: '40px' }}>
           <h2 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '24px', color: 'var(--text-primary)' }}>🔍 同类推荐工具</h2>

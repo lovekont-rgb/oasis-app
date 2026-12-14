@@ -40,7 +40,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
   return (
     <main className="page-container">
       
-      <div style={{ marginBottom: '24px', fontSize: '14px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <div style={{ marginBottom: '24px', fontSize: '14px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
         <Link href="/modules" style={{ color: 'var(--cyan)', textDecoration: 'none' }}>课程模块</Link>
         <span>/</span>
         {groupId ? (
@@ -52,17 +52,17 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
         <span style={{ color: 'var(--text-primary)' }}>{course.title}</span>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '40px', alignItems: 'start' }}>
+      {/* 👇 替换为通用响应式类 */}
+      <div className="responsive-grid">
         
         <div>
           <div className="ui-badge"><span className="ui-badge-dot"></span>COURSE DETAILS</div>
           
-          {/* 👈 标题改为了适中大小，不再是傻大的 clamp */}
-          <h1 style={{ fontSize: '2.2rem', fontWeight: 800, marginBottom: '20px', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <span style={{ width: 48, height: 48, borderRadius: 12, background: 'rgba(0,212,255,0.1)', display: 'grid', placeItems: 'center', color: 'var(--cyan)', fontSize: '24px' }}>
+          <h1 style={{ fontSize: '2.2rem', fontWeight: 800, marginBottom: '20px', color: 'var(--text-primary)', display: 'flex', alignItems: 'flex-start', gap: '16px', flexWrap: 'wrap' }}>
+            <span style={{ width: 48, height: 48, borderRadius: 12, background: 'rgba(0,212,255,0.1)', display: 'grid', placeItems: 'center', color: 'var(--cyan)', fontSize: '24px', flexShrink: 0 }}>
               {course.icon}
             </span>
-            {course.title}
+            <span style={{ flex: 1, minWidth: '200px' }}>{course.title}</span>
           </h1>
           
           <p style={{ fontSize: '1.05rem', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '32px' }}>
@@ -87,9 +87,9 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
                     {chapter.chapterTitle}
                   </h4>
                   
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginLeft: '12px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginLeft: '0' }}>
                     {chapter.lessons?.map((lesson: any, lIdx: number) => (
-                      <div key={lIdx} className="ui-card" style={{ padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.02)' }}>
+                      <div key={lIdx} className="ui-card" style={{ padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.02)', flexWrap: 'wrap', gap: '12px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                           <span style={{ color: 'var(--cyan)', fontSize: '14px' }}>
                             {lesson.type === 'video' ? '▶' : lesson.type === 'doc' ? '📄' : '📝'}
@@ -114,7 +114,8 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
           </div>
         </div>
 
-        <div style={{ position: 'sticky', top: '100px' }}>
+        {/* 👇 加上 sticky-sidebar 类 */}
+        <div className="sticky-sidebar">
           <div className="ui-card" style={{ marginBottom: '24px' }}>
             <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '16px' }}>核心大纲</h3>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '12px' }}>
