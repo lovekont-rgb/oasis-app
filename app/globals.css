@@ -238,3 +238,16 @@ html[data-theme="light"] { --danger: #d93636; --danger-bg: rgba(217, 54, 54, 0.1
     position: static; /* 手机端取消吸顶，避免遮挡内容 */
   }
 }
+
+/* 工具详情页按钮容器自适应 */
+.tool-action-wrapper {
+  display: flex;
+  align-items: center;
+  margin-top: 12px;
+  width: 100%;
+}
+@media (min-width: 769px) {
+  .tool-action-wrapper {
+    width: auto;
+  }
+}

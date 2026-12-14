@@ -63,7 +63,8 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', marginTop: '12px', width: '100%', sm: { width: 'auto' } }}>
+        {/* 👇 换成了不会报错的类名 */}
+        <div className="tool-action-wrapper">
           {tool.website_url ? (
             <a href={tool.website_url} target="_blank" rel="noopener noreferrer" className="ui-button" style={{
               padding: '14px 32px', borderRadius: '100px', background: 'var(--cyan)', color: '#05070d',
@@ -84,7 +85,6 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
         </div>
       </div>
 
-      {/* 👇 替换为通用响应式类 */}
       <div className="responsive-grid">
         
         <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
