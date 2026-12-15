@@ -9,6 +9,13 @@ import { NOTIFICATION_ICONS } from '@/lib/notification-meta';
 import { getBellData, markAllRead, markRead } from '@/app/notifications/actions';
 import styles from './notificationBell.module.css';
 
+const OPERATOR_VERBS: Record<string, string> = {
+  portfolio_like: '赞了你的作品',
+  portfolio_collect: '收藏了你的作品',
+  portfolio_comment: '评论了你的作品',
+  question_new_reply: '回复了你的提问',
+};
+
 export default function NotificationBell() {
   const [count, setCount] = useState(0);
   const [items, setItems] = useState<Notification[]>([]);
@@ -103,21 +110,53 @@ export default function NotificationBell() {
                 <div>暂无新消息</div>
               </div>
             ) : (
-              items.map((n) => (
-                <button
-                  key={n.id}
-                  type="button"
-                  className={`${styles.item} ${n.is_read ? styles.read : ''}`}
-                  onClick={() => onItemClick(n)}
-                >
-                  <span className={styles.icon}>{NOTIFICATION_ICONS[n.type] ?? '🔔'}</span>
-                  <span className={styles.itemBody}>
-                    <span className={styles.itemTitle}>{n.title}</span>
-                    {n.content && <span className={styles.itemContent}>{n.content}</span>}
-                    <span className={styles.itemTime}>{formatRelativeTime(n.created_at)}</span>
-                  </span>
-                </button>
-              ))
+              items.map((n) => {
+                const verb = n.sub_type ? OPERATOR_VERBS[n.sub_type] : undefined;
+                const showActor = !!(n.actor && verb);
+                return (
+                  <button
+                    key={n.id}
+                    type="button"
+                    className={`${styles.item} ${n.is_read ? styles.read : ''}`}
+                    onClick={() => onItemClick(n)}
+                  >
+                    <span className={styles.icon}>{NOTIFICATION_ICONS[n.type] ?? '🔔'}</span>
+                    <span className={styles.itemBody}>
+                      <span className={styles.itemTitle}>{n.title}</span>
+
+                      {showActor && n.actor && (
+                        <span
+                          className={styles.actorRow}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpen(false);
+                            router.push(`/user/${n.actor!.id}`);
+                          }}
+                        >
+                          {n.actor.avatar_url ? (
+                            <img
+                              src={n.actor.avatar_url}
+                              alt={n.actor.username || ''}
+                              className={styles.actorAvatar}
+                            />
+                          ) : (
+                            <span className={styles.actorAvatarFallback}>
+                              {(n.actor.username || 'U').charAt(0).toUpperCase()}
+                            </span>
+                          )}
+                          <span className={styles.actorName}>
+                            {n.actor.username || '匿名用户'}
+                          </span>
+                          <span className={styles.actorVerb}>{verb}</span>
+                        </span>
+                      )}
+
+                      {n.content && <span className={styles.itemContent}>{n.content}</span>}
+                      <span className={styles.itemTime}>{formatRelativeTime(n.created_at)}</span>
+                    </span>
+                  </button>
+                );
+              })
             )}
           </div>
 

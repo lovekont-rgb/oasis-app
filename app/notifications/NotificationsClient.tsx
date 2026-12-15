@@ -13,6 +13,13 @@ import {
 } from './actions';
 import styles from './notifications.module.css';
 
+const OPERATOR_VERBS: Record<string, string> = {
+  portfolio_like: '赞了你的作品',
+  portfolio_collect: '收藏了你的作品',
+  portfolio_comment: '评论了你的作品',
+  question_new_reply: '回复了你的提问',
+};
+
 export default function NotificationsClient({ initialItems }: { initialItems: Notification[] }) {
   const [items, setItems] = useState<Notification[]>(initialItems);
   const [filter, setFilter] = useState<NotificationFilter>('all');
@@ -102,34 +109,65 @@ export default function NotificationsClient({ initialItems }: { initialItems: No
         </div>
       ) : (
         <div className={styles.list}>
-          {filtered.map((n) => (
-            <div
-              key={n.id}
-              className={`${styles.card} ${n.is_read ? styles.read : styles.unread}`}
-              onClick={() => onItem(n)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => { if (e.key === 'Enter') onItem(n); }}
-            >
-              <span className={styles.cardIcon}>{NOTIFICATION_ICONS[n.type] ?? '🔔'}</span>
-              <div className={styles.cardBody}>
-                <div className={styles.cardTitle}>
-                  {n.title}
-                  {!n.is_read && <span className={styles.dot} />}
-                </div>
-                {n.content && <div className={styles.cardContent}>{n.content}</div>}
-                <div className={styles.cardTime}>{formatDateTime(n.created_at)}</div>
-              </div>
-              <button
-                type="button"
-                className={styles.deleteBtn}
-                onClick={(e) => onDelete(e, n.id)}
-                aria-label="删除消息"
+          {filtered.map((n) => {
+            const verb = n.sub_type ? OPERATOR_VERBS[n.sub_type] : undefined;
+            const showActor = !!(n.actor && verb);
+            return (
+              <div
+                key={n.id}
+                className={`${styles.card} ${n.is_read ? styles.read : styles.unread}`}
+                onClick={() => onItem(n)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => { if (e.key === 'Enter') onItem(n); }}
               >
-                ×
-              </button>
-            </div>
-          ))}
+                <span className={styles.cardIcon}>{NOTIFICATION_ICONS[n.type] ?? '🔔'}</span>
+                <div className={styles.cardBody}>
+                  <div className={styles.cardTitle}>
+                    {n.title}
+                    {!n.is_read && <span className={styles.dot} />}
+                  </div>
+
+                  {showActor && n.actor && (
+                    <div
+                      className={styles.actorRow}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        router.push(`/user/${n.actor!.id}`);
+                      }}
+                    >
+                      {n.actor.avatar_url ? (
+                        <img
+                          src={n.actor.avatar_url}
+                          alt={n.actor.username || ''}
+                          className={styles.actorAvatar}
+                        />
+                      ) : (
+                        <span className={styles.actorAvatarFallback}>
+                          {(n.actor.username || 'U').charAt(0).toUpperCase()}
+                        </span>
+                      )}
+                      <span className={styles.actorName}>
+                        {n.actor.username || '匿名用户'}
+                      </span>
+                      <span className={styles.actorVerb}>{verb}</span>
+                    </div>
+                  )}
+
+                  {n.content && <div className={styles.cardContent}>{n.content}</div>}
+                  <div className={styles.cardTime}>{formatDateTime(n.created_at)}</div>
+                </div>
+                <button
+                  type="button"
+                  className={styles.deleteBtn}
+                  onClick={(e) => onDelete(e, n.id)}
+                  aria-label="删除消息"
+                >
+                  ×
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
 

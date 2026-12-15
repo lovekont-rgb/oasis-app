@@ -4,6 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import type { Notification, NotificationFilter } from '@/lib/types/notification';
 
+const SELECT = '*, actor:profiles!notifications_actor_id_fkey(id, username, avatar_url)';
+
 export async function getBellData(): Promise<{ count: number; items: Notification[] }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -16,14 +18,14 @@ export async function getBellData(): Promise<{ count: number; items: Notificatio
       .eq('is_read', false),
     supabase
       .from('notifications')
-      .select('*')
+      .select(SELECT)
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
       .limit(5),
   ]);
   return {
     count: countRes.count ?? 0,
-    items: (itemsRes.data ?? []) as Notification[],
+    items: (itemsRes.data ?? []) as unknown as Notification[],
   };
 }
 
@@ -79,7 +81,7 @@ export async function loadMore(
 
   let q = supabase
     .from('notifications')
-    .select('*')
+    .select(SELECT)
     .eq('user_id', user.id)
     .lt('created_at', before)
     .order('created_at', { ascending: false })
@@ -89,5 +91,5 @@ export async function loadMore(
   else if (filter !== 'all') q = q.eq('type', filter);
 
   const { data } = await q;
-  return { items: (data ?? []) as Notification[] };
+  return { items: (data ?? []) as unknown as Notification[] };
 }

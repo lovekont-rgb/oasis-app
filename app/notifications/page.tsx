@@ -12,7 +12,7 @@ export default async function NotificationsPage() {
 
   const { data } = await supabase
     .from('notifications')
-    .select('*')
+    .select('*, actor:profiles!notifications_actor_id_fkey(id, username, avatar_url)')
     .eq('user_id', user.id)
     .order('created_at', { ascending: false })
     .limit(20);
