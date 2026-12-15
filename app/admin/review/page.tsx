@@ -11,19 +11,23 @@ export default async function AdminReviewPage() {
 
   const supabase = await createClient();
 
-  // 1. 查待审作品
-  const { data: pendingPortfolios } = await supabase
-    .from('portfolios')
-    .select('*')
-    .eq('status', 'pending')
-    .order('created_at', { ascending: true });
+  const [
+    { data: pendingPortfolios },
+    { data: pendingQuestions },
+    { data: pendingRepliesRaw },
+  ] = await Promise.all([
+    supabase.from('portfolios').select('*').eq('status', 'pending').order('created_at', { ascending: true }),
+    supabase.from('community_questions').select('*').eq('status', 'pending').order('created_at', { ascending: true }),
+    supabase.from('community_question_replies').select('*').eq('status', 'pending').order('created_at', { ascending: true }),
+  ]);
 
-  // 2. 查待审提问
-  const { data: pendingQuestions } = await supabase
-    .from('community_questions')
-    .select('*')
-    .eq('status', 'pending')
-    .order('created_at', { ascending: true });
+  let pendingReplies = pendingRepliesRaw || [];
+  if (pendingReplies.length > 0) {
+    const ids = Array.from(new Set(pendingReplies.map((r: any) => r.question_id)));
+    const { data: questions } = await supabase.from('community_questions').select('id, title').in('id', ids);
+    const map = new Map((questions || []).map((q: any) => [q.id, q.title]));
+    pendingReplies = pendingReplies.map((r: any) => ({ ...r, question_title: map.get(r.question_id) || '提问' }));
+  }
 
   return (
     <div>
@@ -31,12 +35,13 @@ export default async function AdminReviewPage() {
         内容安全审核
       </h1>
       <p style={{ color: 'var(--text-secondary)', fontSize: 14, marginBottom: 24 }}>
-        审核用户上传的作品与发表的提问。通过后将立即公开展示，驳回必须填写理由。
+        审核用户上传的作品、提问与回复。通过后将立即公开展示，驳回必须填写理由。
       </p>
       
       <ReviewClient 
         initialPortfolios={pendingPortfolios || []} 
         initialQuestions={pendingQuestions || []} 
+        initialReplies={pendingReplies}
       />
     </div>
   );

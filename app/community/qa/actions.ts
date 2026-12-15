@@ -38,9 +38,53 @@ export async function submitQuestion(formData: FormData) {
       p_type: 'pending_question',
       p_content: `提问：${title}`,
     })
-  } catch {
-    // 通知失败不影响提交
-  }
+  } catch {}
+
+  revalidatePath('/community/qa')
+  revalidatePath('/dashboard/qa')
+  revalidatePath('/admin/review')
+  return { success: true }
+}
+
+export async function submitReply(questionId: number, content: string) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: '请先登录后再回复' }
+
+  const { data: profile } = await supabase.from('profiles').select('is_muted, username').eq('id', user.id).single()
+  if (profile?.is_muted) return { success: false, error: '您的账号已被禁言。' }
+
+  const text = content?.trim()
+  if (!text) return { success: false, error: '回复内容不能为空' }
+  if (text.length > 2000) return { success: false, error: '回复内容最多 2000 个字' }
+
+  const { data: question } = await supabase
+    .from('community_questions')
+    .select('id, title, status')
+    .eq('id', questionId)
+    .eq('status', 'approved')
+    .single()
+
+  if (!question) return { success: false, error: '该提问暂不可回复' }
+
+  const userName = profile?.username || user.email?.split('@')[0] || '匿名用户'
+
+  const { error } = await supabase.from('community_question_replies').insert({
+    question_id: questionId,
+    user_id: user.id,
+    user_name: userName,
+    content: text,
+    status: 'pending',
+  })
+
+  if (error) return { success: false, error: error.message }
+
+  try {
+    await supabase.rpc('notify_admins', {
+      p_type: 'pending_reply',
+      p_content: `回复：${question.title || '提问'}`,
+    })
+  } catch {}
 
   revalidatePath('/community/qa')
   revalidatePath('/dashboard/qa')

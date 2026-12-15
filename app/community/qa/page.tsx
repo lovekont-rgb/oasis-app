@@ -6,9 +6,14 @@ export const instant = false
 
 export default async function QaPage() {
   const supabase = await createClient()
-  const [ { data: officialFaqs }, { data: userQuestions } ] = await Promise.all([
+  const [
+    { data: officialFaqs },
+    { data: userQuestions },
+    { data: replies },
+  ] = await Promise.all([
     supabase.from('community_faqs').select('*').order('sort_order', { ascending: false }),
-    supabase.from('community_questions').select('*').eq('status', 'approved').order('created_at', { ascending: false })
+    supabase.from('community_questions').select('*').eq('status', 'approved').order('created_at', { ascending: false }),
+    supabase.from('community_question_replies').select('*').eq('status', 'approved').order('created_at', { ascending: true }),
   ])
 
   return (
@@ -19,7 +24,11 @@ export default async function QaPage() {
       <div className="ui-badge"><span className="ui-badge-dot"></span>Q&A BOARD</div>
       <h1 className="ui-title">问答 <span className="ui-title-gradient">与互助</span></h1>
       <p className="ui-subtitle">遇到卡点不要慌，留下你的问题，老师与热心同学会为你解答。</p>
-      <QaClient officialFaqs={officialFaqs || []} userQuestions={userQuestions || []} />
+      <QaClient
+        officialFaqs={officialFaqs || []}
+        userQuestions={userQuestions || []}
+        replies={replies || []}
+      />
     </main>
   )
 }

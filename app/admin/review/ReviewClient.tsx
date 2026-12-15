@@ -2,21 +2,24 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { approvePortfolio, rejectPortfolio, approveQuestion, rejectQuestion } from './actions';
+import { approvePortfolio, rejectPortfolio, approveQuestion, rejectQuestion, approveReply, rejectReply } from './actions';
 import { toast } from '@/app/components/Toast';
 
 export default function ReviewClient({ 
   initialPortfolios, 
-  initialQuestions 
+  initialQuestions,
+  initialReplies,
 }: { 
   initialPortfolios: any[], 
-  initialQuestions: any[] 
+  initialQuestions: any[],
+  initialReplies: any[],
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<'portfolio' | 'question'>('portfolio');
+  const [tab, setTab] = useState<'portfolio' | 'question' | 'reply'>('portfolio');
   
   const [portfolios, setPortfolios] = useState(initialPortfolios);
   const [questions, setQuestions] = useState(initialQuestions);
+  const [replies, setReplies] = useState(initialReplies);
   
   const [rejectId, setRejectId] = useState<number | null>(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -37,6 +40,19 @@ export default function ReviewClient({
     }
   };
 
+  const handleApproveReply = async (id: number) => {
+    setLoading(true);
+    const res = await approveReply(id);
+    setLoading(false);
+    if (res.success) {
+      setReplies(prev => prev.filter(r => r.id !== id));
+      toast.success('回复已通过审核');
+      router.refresh();
+    } else {
+      toast.error(res.error || '操作失败');
+    }
+  };
+
   const handleReject = async () => {
     if (!rejectReason.trim()) {
       toast.warning('必须填写驳回理由');
@@ -46,16 +62,19 @@ export default function ReviewClient({
     
     setLoading(true);
     const res = tab === 'portfolio' 
-      ? await rejectPortfolio(rejectId, rejectReason) 
-      : await rejectQuestion(rejectId, rejectReason);
+      ? await rejectPortfolio(rejectId, rejectReason)
+      : tab === 'question'
+        ? await rejectQuestion(rejectId, rejectReason)
+        : await rejectReply(rejectId, rejectReason);
     setLoading(false);
 
     if (res.success) {
       if (tab === 'portfolio') setPortfolios(prev => prev.filter(p => p.id !== rejectId));
-      else setQuestions(prev => prev.filter(q => q.id !== rejectId));
+      else if (tab === 'question') setQuestions(prev => prev.filter(q => q.id !== rejectId));
+      else setReplies(prev => prev.filter(r => r.id !== rejectId));
       setRejectId(null);
       setRejectReason('');
-      toast.success(tab === 'portfolio' ? '作品已驳回' : '提问已驳回');
+      toast.success(tab === 'portfolio' ? '作品已驳回' : tab === 'question' ? '提问已驳回' : '回复已驳回');
       router.refresh();
     } else {
       toast.error(res.error || '操作失败');
@@ -68,26 +87,15 @@ export default function ReviewClient({
 
   return (
     <>
-      <div style={{ display: 'flex', gap: 16, marginBottom: 24, borderBottom: '1px solid var(--border-subtle)', paddingBottom: 16 }}>
-        <button 
-          onClick={() => setTab('portfolio')}
-          style={{ 
-            padding: '8px 24px', borderRadius: 100, border: 'none', cursor: 'pointer', fontWeight: 'bold',
-            background: tab === 'portfolio' ? 'var(--cyan)' : 'transparent',
-            color: tab === 'portfolio' ? '#05070d' : 'var(--text-secondary)'
-          }}
-        >
+      <div style={{ display: 'flex', gap: 16, marginBottom: 24, borderBottom: '1px solid var(--border-subtle)', paddingBottom: 16, flexWrap: 'wrap' }}>
+        <button onClick={() => setTab('portfolio')} style={{ padding: '8px 24px', borderRadius: 100, border: 'none', cursor: 'pointer', fontWeight: 'bold', background: tab === 'portfolio' ? 'var(--cyan)' : 'transparent', color: tab === 'portfolio' ? '#05070d' : 'var(--text-secondary)' }}>
           待审作品 ({portfolios.length})
         </button>
-        <button 
-          onClick={() => setTab('question')}
-          style={{ 
-            padding: '8px 24px', borderRadius: 100, border: 'none', cursor: 'pointer', fontWeight: 'bold',
-            background: tab === 'question' ? 'var(--cyan)' : 'transparent',
-            color: tab === 'question' ? '#05070d' : 'var(--text-secondary)'
-          }}
-        >
+        <button onClick={() => setTab('question')} style={{ padding: '8px 24px', borderRadius: 100, border: 'none', cursor: 'pointer', fontWeight: 'bold', background: tab === 'question' ? 'var(--cyan)' : 'transparent', color: tab === 'question' ? '#05070d' : 'var(--text-secondary)' }}>
           待审提问 ({questions.length})
+        </button>
+        <button onClick={() => setTab('reply')} style={{ padding: '8px 24px', borderRadius: 100, border: 'none', cursor: 'pointer', fontWeight: 'bold', background: tab === 'reply' ? 'var(--cyan)' : 'transparent', color: tab === 'reply' ? '#05070d' : 'var(--text-secondary)' }}>
+          待审回复 ({replies.length})
         </button>
       </div>
 
@@ -100,15 +108,9 @@ export default function ReviewClient({
               <div key={item.id} style={cardStyle}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
                   <div>
-                    <h3 style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 8, color: 'var(--text-primary)' }}>
-                      {item.title}
-                    </h3>
-                    <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8 }}>
-                      作者：{item.author_name} | 分类：{item.category}
-                    </p>
-                    <p style={{ fontSize: 13, color: 'var(--text-dim)', whiteSpace: 'pre-wrap', maxWidth: 600 }}>
-                      {item.content}
-                    </p>
+                    <h3 style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 8, color: 'var(--text-primary)' }}>{item.title}</h3>
+                    <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8 }}>作者：{item.author_name} | 分类：{item.category}</p>
+                    <p style={{ fontSize: 13, color: 'var(--text-dim)', whiteSpace: 'pre-wrap', maxWidth: 600 }}>{item.content}</p>
                   </div>
                   <div style={{ display: 'flex', gap: 12 }}>
                     <button onClick={() => handleApprove(item.id, 'portfolio')} disabled={loading} style={{ padding: '6px 16px', borderRadius: 8, border: 'none', background: 'var(--green)', color: '#fff', cursor: 'pointer' }}>通过</button>
@@ -135,19 +137,39 @@ export default function ReviewClient({
               <div key={item.id} style={cardStyle}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
                   <div>
-                    <h3 style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 8, color: 'var(--text-primary)' }}>
-                      {item.title}
-                    </h3>
-                    <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8 }}>
-                      提问者：{item.user_name} | IP：{item.ip_location || '未知'}
-                    </p>
-                    <p style={{ fontSize: 13, color: 'var(--text-dim)', whiteSpace: 'pre-wrap', maxWidth: 600 }}>
-                      {item.content}
-                    </p>
+                    <h3 style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 8, color: 'var(--text-primary)' }}>{item.title}</h3>
+                    <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8 }}>提问者：{item.user_name} | IP：{item.ip_location || '未知'}</p>
+                    <p style={{ fontSize: 13, color: 'var(--text-dim)', whiteSpace: 'pre-wrap', maxWidth: 600 }}>{item.content}</p>
                   </div>
                   <div style={{ display: 'flex', gap: 12 }}>
                     <button onClick={() => handleApprove(item.id, 'question')} disabled={loading} style={{ padding: '6px 16px', borderRadius: 8, border: 'none', background: 'var(--green)', color: '#fff', cursor: 'pointer' }}>通过</button>
                     <button onClick={() => { setTab('question'); setRejectId(item.id); }} style={{ padding: '6px 16px', borderRadius: 8, border: '1px solid var(--danger)', background: 'transparent', color: 'var(--danger)', cursor: 'pointer' }}>驳回</button>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {tab === 'reply' && (
+        <div>
+          {replies.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: 60, color: 'var(--text-dim)' }}>暂无待审回复</div>
+          ) : (
+            replies.map(item => (
+              <div key={item.id} style={cardStyle}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+                  <div>
+                    <h3 style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 8, color: 'var(--text-primary)' }}>
+                      回复：{item.question_title || '提问'}
+                    </h3>
+                    <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8 }}>回复者：{item.user_name || '用户'}</p>
+                    <p style={{ fontSize: 13, color: 'var(--text-dim)', whiteSpace: 'pre-wrap', maxWidth: 600 }}>{item.content}</p>
+                  </div>
+                  <div style={{ display: 'flex', gap: 12 }}>
+                    <button onClick={() => handleApproveReply(item.id)} disabled={loading} style={{ padding: '6px 16px', borderRadius: 8, border: 'none', background: 'var(--green)', color: '#fff', cursor: 'pointer' }}>通过</button>
+                    <button onClick={() => { setTab('reply'); setRejectId(item.id); }} style={{ padding: '6px 16px', borderRadius: 8, border: '1px solid var(--danger)', background: 'transparent', color: 'var(--danger)', cursor: 'pointer' }}>驳回</button>
                   </div>
                 </div>
               </div>
