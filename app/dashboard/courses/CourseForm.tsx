@@ -89,8 +89,8 @@ export default function CourseForm({
       prereq,
       group_id: groupId ? Number(groupId) : null,
       access_level: accessLevel,
-      syllabus: syllabus.split('\n').map(s => s.trim()).filter(Boolean),
-      chips: chips.split(/[,，]/).map(s => s.trim()).filter(Boolean),
+      syllabus: syllabus.split('\n').map((s: string) => s.trim()).filter(Boolean),
+      chips: chips.split(/[,，]/).map((s: string) => s.trim()).filter(Boolean),
       chapters,
     }
     const res = await saveUserCourse(payload, submit, courseId, revisionId)
@@ -123,7 +123,7 @@ export default function CourseForm({
 
       <select value={groupId} onChange={e => setGroupId(e.target.value)} style={{ ...inputStyle, cursor: 'pointer' }}>
         <option value="">-- 选择所属大模块 --</option>
-        {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+        {groups.map((g: any) => <option key={g.id} value={g.id}>{g.name}</option>)}
       </select>
 
       <input value={meta} onChange={e => setMeta(e.target.value)} placeholder="课时/标签，例如：12 课时 · 入门" style={inputStyle} />
@@ -137,7 +137,7 @@ export default function CourseForm({
           <button type="button" onClick={addChapter} style={{ background: 'var(--cyan)', color: '#05070d', border: 'none', padding: '4px 10px', borderRadius: 4, cursor: 'pointer', fontSize: 12 }}>+ 添加大章</button>
         </div>
 
-        {chapters.map((chap, cIdx) => (
+        {chapters.map((chap: any, cIdx: number) => (
           <div key={cIdx} style={{ marginBottom: 16, padding: 12, border: '1px dashed var(--border-subtle)', borderRadius: 6 }}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
               <input
