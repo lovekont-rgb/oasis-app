@@ -8,17 +8,16 @@ export const instant = false;
 
 async function DashboardData({ userId, username }: { userId: string, username: string }) {
   const supabase = await createClient();
-  
-  // 1. 查基础统计
+
   const { count: learningCount } = await supabase.from('learning_progress').select('*', { count: 'exact', head: true }).eq('user_id', userId);
   const { count: portfolioCount } = await supabase.from('portfolios').select('*', { count: 'exact', head: true }).eq('user_id', userId);
+  const { count: courseCount } = await supabase.from('courses').select('*', { count: 'exact', head: true }).eq('author_id', userId);
   const { data: portfolios } = await supabase.from('portfolios').select('likes_count, dislikes_count').eq('user_id', userId);
   const likes = (portfolios || []).reduce((acc, p) => acc + (p.likes_count || 0), 0);
   const dislikes = (portfolios || []).reduce((acc, p) => acc + (p.dislikes_count || 0), 0);
   const { count: collectCount } = await supabase.from('portfolio_interactions').select('*', { count: 'exact', head: true }).eq('user_id', userId).eq('type', 'collect');
   const { count: qaCount } = await supabase.from('community_questions').select('*', { count: 'exact', head: true }).eq('user_id', userId);
-  
-  // 2. 查粉丝和关注者
+
   const { data: followingData } = await supabase.from('follows').select('following_id').eq('follower_id', userId);
   const followingIds = followingData?.map(f => f.following_id) || [];
   let followingProfiles: any[] = [];
@@ -38,6 +37,7 @@ async function DashboardData({ userId, username }: { userId: string, username: s
   const stats = [
     { label: '已学课时', value: learningCount || 0 },
     { label: '发布作品', value: portfolioCount || 0 },
+    { label: '我的课程', value: courseCount || 0 },
     { label: '获赞 / 踩', value: `${likes} / ${dislikes}` },
     { label: '我的收藏', value: collectCount || 0 },
     { label: '我的提问', value: qaCount || 0 },
@@ -56,7 +56,6 @@ async function DashboardData({ userId, username }: { userId: string, username: s
           <span style={{ fontSize: '12px', color: 'var(--text-dim)', maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.bio || '暂无简介'}</span>
         </div>
       </div>
-      {/* 在「我关注的人」列表中显示取消关注按钮 */}
       {username === user.username ? null : <UnfollowButton targetUserId={user.id} targetUsername={user.username} />}
     </div>
   );
@@ -73,19 +72,15 @@ async function DashboardData({ userId, username }: { userId: string, username: s
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
-        {/* 我关注的人 */}
         <div className="ui-card" style={{ padding: '24px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>我关注的人</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {followingProfiles.length === 0 ? (
               <p style={{ color: 'var(--text-dim)', fontSize: '13px', textAlign: 'center', padding: '20px 0' }}>还没有关注任何人</p>
-            ) : (
-              followingProfiles.map(u => <Card key={u.id} user={u} />)
-            )}
+            ) : followingProfiles.map(u => <Card key={u.id} user={u} />)}
           </div>
         </div>
 
-        {/* 关注我的人（粉丝） */}
         <div className="ui-card" style={{ padding: '24px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>关注我的人（粉丝）</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -121,13 +116,18 @@ export default async function DashboardPage() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px', gap: 12, flexWrap: 'wrap' }}>
         <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)' }}>数据概览</h1>
-        <Link href={`/portfolio/author/${encodeURIComponent(username)}`} style={{ padding: '10px 20px', borderRadius: '100px', background: 'linear-gradient(120deg, var(--cyan), #4ae0ff)', color: '#05070d', fontWeight: 700, textDecoration: 'none', fontSize: '14px', boxShadow: '0 0 20px rgba(0,212,255,0.3)' }}>
-          查看我的主页 →
-        </Link>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <Link href="/dashboard/courses" style={{ padding: '10px 20px', borderRadius: '100px', border: '1px solid var(--cyan)', color: 'var(--cyan)', textDecoration: 'none', fontSize: '14px', fontWeight: 700 }}>
+            我的课程 →
+          </Link>
+          <Link href={`/portfolio/author/${encodeURIComponent(username)}`} style={{ padding: '10px 20px', borderRadius: '100px', background: 'linear-gradient(120deg, var(--cyan), #4ae0ff)', color: '#05070d', fontWeight: 700, textDecoration: 'none', fontSize: '14px', boxShadow: '0 0 20px rgba(0,212,255,0.3)' }}>
+            查看我的主页 →
+          </Link>
+        </div>
       </div>
-      
+
       <Suspense fallback={<div style={{ color: 'var(--text-secondary)' }}>数据加载中…</div>}>
         <DashboardData userId={user.id} username={username} />
       </Suspense>

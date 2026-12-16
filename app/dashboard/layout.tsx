@@ -8,7 +8,7 @@ export const instant = false
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  
+
   if (!user) redirect('/login')
 
   const { data: profile } = await supabase.from('profiles').select('avatar_url, username').eq('id', user.id).single()
@@ -22,15 +22,20 @@ export default async function DashboardLayout({ children }: { children: React.Re
           if (event.persisted) window.location.reload();
         });
       `}} />
-      
-      {/* 手机端菜单开关 */}
-      <input type="checkbox" id="dash-menu-toggle" className={styles.menuToggleInput} />
-      
+
+      {/* 手机端菜单开关（电脑端隐藏） */}
+      <input
+        type="checkbox"
+        id="dash-menu-toggle"
+        className={styles.menuToggleInput}
+        style={{ display: 'none' }}
+      />
+
       <aside className={styles.sidebar}>
         <div style={{ fontFamily: 'Syne, sans-serif', fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '32px', display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{ width: 28, height: 28, borderRadius: 8, background: 'linear-gradient(135deg, var(--cyan), var(--violet))', display: 'grid', placeItems: 'center', fontSize: '14px', color: '#05070d', fontWeight: 900 }}>O</div>
           个人创作中心
-          <label htmlFor="dash-menu-toggle" className={styles.closeMenuBtn}>✕</label>
+          <label htmlFor="dash-menu-toggle" className="dash-close-btn">✕</label>
         </div>
 
         <div className={styles.userProfile}>
@@ -48,6 +53,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <nav className={styles.navMenu}>
           <Link href="/dashboard" className={styles.menuItem}>📊 概览</Link>
           <Link href="/dashboard/learning" className={styles.menuItem}>🎓 我的学习</Link>
+          <Link href="/dashboard/courses" className={styles.menuItem}>📚 我的课程</Link>
           <Link href="/dashboard/portfolio" className={styles.menuItem}>🎨 我的作品</Link>
           <Link href="/dashboard/qa" className={styles.menuItem}>💬 我的问答</Link>
           <Link href="/dashboard/collections" className={styles.menuItem}>⭐ 我的收藏</Link>
@@ -58,21 +64,29 @@ export default async function DashboardLayout({ children }: { children: React.Re
       </aside>
 
       <main className={styles.mainContent}>
-        {/* 👇 手机端顶部菜单栏 */}
-        <div className={styles.mobileHeader}>
-          <label htmlFor="dash-menu-toggle" className={styles.hamburgerBtn}>≡</label>
+        <div className="dash-mobile-header">
+          <label htmlFor="dash-menu-toggle" className="dash-hamburger-btn">≡</label>
           <span style={{ fontWeight: 'bold' }}>个人中心</span>
         </div>
         {children}
       </main>
 
       <style dangerouslySetInnerHTML={{__html: `
-        .mobileHeader { display: none; }
+        .dash-mobile-header { display: none; }
+        .dash-close-btn { display: none; cursor: pointer; margin-left: auto; }
+        .dash-hamburger-btn { cursor: pointer; font-size: 22px; }
+
         @media (max-width: 900px) {
-          .mobileHeader {
-            display: flex; align-items: center; gap: 16px;
-            padding: 16px 20px; border-bottom: 1px solid var(--border-subtle);
+          .dash-mobile-header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-subtle);
             margin-bottom: 20px;
+          }
+          .dash-close-btn {
+            display: inline-block;
           }
         }
       `}} />
