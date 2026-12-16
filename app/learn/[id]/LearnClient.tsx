@@ -5,6 +5,74 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { markLessonComplete } from './actions'
 
+function formatDuration(seconds: number) {
+  if (!seconds || !isFinite(seconds) || isNaN(seconds)) return '--:--'
+  const total = Math.floor(seconds)
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+  }
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+}
+
+function getDocKind(url?: string) {
+  if (!url) return 'unknown'
+  const clean = url.split('?')[0].split('#')[0].toLowerCase()
+  if (clean.endsWith('.pdf')) return 'pdf'
+  if (/\.(png|jpe?g|gif|webp|bmp|svg)$/.test(clean)) return 'image'
+  if (/\.(mp4|mov|webm|m4v|ogg)$/.test(clean)) return 'video'
+  if (/\.(docx?|xlsx?|pptx?)$/.test(clean)) return 'office'
+  if (clean.includes('.pdf')) return 'pdf'
+  return 'unknown'
+}
+
+function renderRichText(raw: string) {
+  if (!raw) return ''
+
+  let text = raw
+  // 清理危险脚本
+  text = text.replace(/<script[\s\S]*?<\/script>/gi, '')
+  text = text.replace(/<style[\s\S]*?<\/style>/gi, '')
+  text = text.replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+  text = text.replace(/javascript:/gi, '')
+
+  // Markdown 图片 ![alt](url)
+  text = text.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_: string, alt: string, url: string) => {
+    return `<img src="${url}" alt="${alt}" style="max-width:100%;height:auto;border-radius:12px;margin:16px 0;display:block;border:1px solid rgba(0,212,255,0.2);" />`
+  })
+
+  // Markdown 链接 [text](url)
+  text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_: string, label: string, url: string) => {
+    return `<a href="${url}" target="_blank" rel="noreferrer" style="color:var(--cyan);text-decoration:underline;">${label}</a>`
+  })
+
+  // 标题
+  text = text.replace(/^###\s+(.+)$/gm, '<h3 style="font-size:18px;font-weight:700;color:var(--text-primary);margin:24px 0 12px;">$1</h3>')
+  text = text.replace(/^##\s+(.+)$/gm, '<h2 style="font-size:22px;font-weight:800;color:var(--text-primary);margin:28px 0 14px;">$1</h2>')
+  text = text.replace(/^#\s+(.+)$/gm, '<h1 style="font-size:26px;font-weight:800;color:var(--text-primary);margin:32px 0 16px;">$1</h1>')
+
+  // 粗体、代码
+  text = text.replace(/\*\*([^*]+)\*\*/g, '<strong style="color:var(--text-primary);">$1</strong>')
+  text = text.replace(/`([^`]+)`/g, '<code style="background:rgba(0,212,255,0.1);color:var(--cyan);padding:2px 6px;border-radius:4px;font-size:13px;">$1</code>')
+
+  // 按空行分段
+  const blocks = text
+    .split(/\n{2,}/)
+    .map(block => {
+      const trimmed = block.trim()
+      if (!trimmed) return ''
+      if (/^<(h1|h2|h3|p|div|ul|ol|li|img|video|iframe|table|blockquote)/i.test(trimmed)) {
+        return trimmed.replace(/\n/g, '<br/>')
+      }
+      return `<p style="margin:14px 0;line-height:1.8;">${trimmed.replace(/\n/g, '<br/>')}</p>`
+    })
+    .join('')
+
+  return blocks
+}
+
 export default function LearnClient({
   courseId,
   course,
@@ -28,8 +96,8 @@ export default function LearnClient({
 
   const [completedLessons, setCompletedLessons] = useState<string[]>([])
   const [isSaving, setIsSaving] = useState(false)
+  const [videoDuration, setVideoDuration] = useState<number>(0)
 
-  // 用真实登录用户ID读取学习进度
   useEffect(() => {
     if (!userId) return
     const fetchProgress = async () => {
@@ -44,6 +112,10 @@ export default function LearnClient({
     }
     fetchProgress()
   }, [courseId, userId])
+
+  useEffect(() => {
+    setVideoDuration(0)
+  }, [currentLesson?.url, currentLesson?.type])
 
   const totalLessons = course.chapters?.reduce((acc: number, chap: any) => acc + (chap.lessons?.length || 0), 0) || 0
   const progressPercent = totalLessons === 0 ? 0 : Math.round((completedLessons.length / totalLessons) * 100)
@@ -71,6 +143,19 @@ export default function LearnClient({
     setCurrentLesson(lesson)
     setIsSidebarOpen(false)
   }
+
+  const getLessonTypeLabel = (lesson: any) => {
+    if (!lesson) return ''
+    if (lesson.type === 'video') return '视频'
+    if (lesson.type === 'article') return '图文专栏'
+    const kind = getDocKind(lesson.url)
+    if (kind === 'pdf') return 'PDF'
+    if (kind === 'image') return '图片'
+    if (kind === 'video') return '视频'
+    return '文档'
+  }
+
+  const docKind = currentLesson?.type === 'doc' ? getDocKind(currentLesson.url) : ''
 
   return (
     <div style={{ display: 'flex', height: 'calc(100vh - 120px)', background: '#05070d', marginTop: '-20px', position: 'relative' }}>
@@ -137,33 +222,94 @@ export default function LearnClient({
       </aside>
 
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-        <div style={{ flex: 1, background: '#000', display: 'flex', justifyContent: 'center', alignItems: 'center', position: 'relative', overflowY: 'auto' }}>
+        {/* 红框学习区域 */}
+        <div style={{ flex: 1, background: '#000', position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
           {currentLesson ? (
             currentLesson.type === 'video' ? (
-              <video src={currentLesson.url} controls style={{ width: '100%', maxHeight: '100%', objectFit: 'contain' }} />
-            ) : currentLesson.type === 'doc' ? (
-              <div style={{ textAlign: 'center', color: 'white', padding: '20px' }}>
-                <div style={{ fontSize: '64px', marginBottom: '20px' }}>📄</div>
-                <h3 style={{ fontSize: '24px', marginBottom: '16px' }}>{currentLesson.title}</h3>
-                <p style={{ color: 'var(--text-secondary)', marginBottom: '24px' }}>本课时为文档/讲义资料，请在浏览器新窗口打开查看。</p>
-                <a href={currentLesson.url} target="_blank" rel="noreferrer" style={{ padding: '12px 32px', background: 'var(--cyan)', color: '#05070d', borderRadius: '8px', fontWeight: 'bold', textDecoration: 'none' }}>打开文档链接 ↗</a>
+              <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                <video
+                  src={currentLesson.url}
+                  controls
+                  onLoadedMetadata={(e) => setVideoDuration(e.currentTarget.duration)}
+                  style={{ width: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                />
               </div>
+            ) : currentLesson.type === 'doc' ? (
+              docKind === 'pdf' ? (
+                <iframe
+                  src={`${currentLesson.url}#view=FitH`}
+                  title={currentLesson.title}
+                  style={{ width: '100%', height: '100%', border: 'none', background: '#fff' }}
+                />
+              ) : docKind === 'image' ? (
+                <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px', overflow: 'auto' }}>
+                  <img
+                    src={currentLesson.url}
+                    alt={currentLesson.title}
+                    style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 8 }}
+                  />
+                </div>
+              ) : docKind === 'video' ? (
+                <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                  <video
+                    src={currentLesson.url}
+                    controls
+                    onLoadedMetadata={(e) => setVideoDuration(e.currentTarget.duration)}
+                    style={{ width: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                  />
+                </div>
+              ) : currentLesson.content ? (
+                <div style={{ flex: 1, overflowY: 'auto', background: '#080b14' }}>
+                  <div style={{ width: '100%', maxWidth: '860px', margin: '0 auto', padding: '40px 24px', color: 'white' }}>
+                    <h2 style={{ fontSize: '24px', fontWeight: 'bold', marginBottom: '24px' }}>{currentLesson.title}</h2>
+                    <div
+                      style={{ lineHeight: 1.8, fontSize: '15px', color: 'var(--text-secondary)' }}
+                      dangerouslySetInnerHTML={{ __html: renderRichText(currentLesson.content || '') }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px', overflow: 'auto' }}>
+                  <div style={{ textAlign: 'center', color: 'white', maxWidth: 520 }}>
+                    <div style={{ fontSize: '56px', marginBottom: '16px' }}>📄</div>
+                    <h3 style={{ fontSize: '22px', marginBottom: '12px' }}>{currentLesson.title}</h3>
+                    <p style={{ color: 'var(--text-secondary)', marginBottom: '20px' }}>
+                      {docKind === 'office'
+                        ? 'Word/Office 文档无法在浏览器内直接渲染，请下载后查看。'
+                        : '该文档暂不支持浏览器内嵌预览，可下载后查看。'}
+                    </p>
+                    {currentLesson.url && (
+                      <a
+                        href={currentLesson.url}
+                        download
+                        style={{ display: 'inline-block', padding: '12px 28px', background: 'var(--cyan)', color: '#05070d', borderRadius: '100px', fontWeight: 700, textDecoration: 'none' }}
+                      >
+                        下载文档
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )
             ) : (
-              <div style={{ width: '100%', maxWidth: '800px', padding: '40px 20px', color: 'white', background: '#080b14', minHeight: '100%', textAlign: 'left' }}>
-                <h2 style={{ fontSize: '24px', fontWeight: 'bold', marginBottom: '24px' }}>{currentLesson.title}</h2>
-                <div style={{ lineHeight: 1.8, fontSize: '15px', whiteSpace: 'pre-wrap', color: 'var(--text-secondary)' }}>
-                  {currentLesson.content || '作者暂未填写图文内容。'}
+              // article 图文混排
+              <div style={{ flex: 1, overflowY: 'auto', background: '#080b14' }}>
+                <div style={{ width: '100%', maxWidth: '860px', margin: '0 auto', padding: '40px 24px', color: 'white', minHeight: '100%' }}>
+                  <h2 style={{ fontSize: '24px', fontWeight: 'bold', marginBottom: '24px' }}>{currentLesson.title}</h2>
+                  <div
+                    style={{ lineHeight: 1.8, fontSize: '15px', color: 'var(--text-secondary)' }}
+                    dangerouslySetInnerHTML={{ __html: renderRichText(currentLesson.content || '') }}
+                  />
                 </div>
               </div>
             )
           ) : (
-            <div style={{ color: 'white' }}>请从左侧目录选择一个课时开始学习</div>
+            <div style={{ flex: 1, display: 'grid', placeItems: 'center', color: 'white' }}>请从左侧目录选择一个课时开始学习</div>
           )}
         </div>
 
+        {/* 底部控制栏 */}
         <div style={{ padding: '20px', borderTop: '1px solid var(--border-subtle)', background: '#080b14', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
             <button
               className="mobile-only-menu"
               onClick={() => setIsSidebarOpen(true)}
@@ -171,7 +317,39 @@ export default function LearnClient({
             >
               目录
             </button>
-            <h3 style={{ fontSize: '16px', color: 'white', margin: 0 }}>{currentLesson?.title || '未选择课时'}</h3>
+
+            <h3 style={{ fontSize: '16px', color: 'white', margin: 0 }}>
+              {currentLesson?.title || '未选择课时'}
+            </h3>
+
+            {currentLesson && (
+              <span
+                style={{
+                  fontSize: '12px',
+                  padding: '2px 8px',
+                  borderRadius: '100px',
+                  background: 'rgba(0,212,255,0.1)',
+                  color: 'var(--cyan)',
+                  border: '1px solid rgba(0,212,255,0.3)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {getLessonTypeLabel(currentLesson)}
+              </span>
+            )}
+
+            {(currentLesson?.type === 'video' || docKind === 'video') && (
+              <span
+                style={{
+                  fontSize: '12px',
+                  color: 'var(--text-secondary)',
+                  fontFamily: 'Orbitron, sans-serif',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                时长：{formatDuration(videoDuration)}
+              </span>
+            )}
           </div>
 
           <button

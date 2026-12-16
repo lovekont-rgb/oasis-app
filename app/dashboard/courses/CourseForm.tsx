@@ -22,6 +22,7 @@ export default function CourseForm({
   const router = useRouter()
   const supabase = createClient()
   const [saving, setSaving] = useState(false)
+  const [uploadingArticleImg, setUploadingArticleImg] = useState<string | null>(null)
 
   const [title, setTitle] = useState(initialCourse?.title || '')
   const [icon, setIcon] = useState(initialCourse?.icon || '📚')
@@ -82,11 +83,9 @@ export default function CourseForm({
     setChapters(n)
   }
 
-  // 选择文件：只暂存，不自动上传
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>, cIdx: number, lIdx: number, type: string) => {
     const file = e.target.files?.[0]
     if (!file) return
-
     const n = [...chapters]
     n[cIdx].lessons[lIdx].pendingFile = file
     n[cIdx].lessons[lIdx].type = type
@@ -96,14 +95,9 @@ export default function CourseForm({
     setChapters(n)
   }
 
-  // 点击“确认上传”后真正上传
   const handleConfirmUpload = async (cIdx: number, lIdx: number) => {
     const file: File | null = chapters[cIdx].lessons[lIdx].pendingFile
     if (!file) return
-
-    if (file.size > 50 * 1024 * 1024) {
-      toast.warning('文件超过 50MB，Supabase 默认上限为 50MB，若上传失败请压缩视频或去 Supabase 后台调大存储桶上限')
-    }
 
     const { data: { session } } = await supabase.auth.getSession()
     if (!session?.access_token) {
@@ -143,7 +137,6 @@ export default function CourseForm({
         xhr.setRequestHeader('x-upsert', 'true')
         xhr.setRequestHeader('cache-control', '3600')
         xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream')
-
         xhr.timeout = 10 * 60 * 1000
 
         xhr.upload.onprogress = (ev) => {
@@ -172,7 +165,6 @@ export default function CourseForm({
 
         xhr.onerror = () => reject(new Error('网络异常，上传失败'))
         xhr.ontimeout = () => reject(new Error('上传超时，请检查网络后重试'))
-
         xhr.send(file)
       })
 
@@ -196,8 +188,32 @@ export default function CourseForm({
     }
   }
 
+  // 图文专栏内插入图片
+  const handleArticleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, cIdx: number, lIdx: number) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const key = `${cIdx}-${lIdx}`
+    setUploadingArticleImg(key)
+    try {
+      const ext = file.name.split('.').pop() || 'png'
+      const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
+      const { error } = await supabase.storage.from('course-submissions').upload(path, file)
+      if (error) {
+        toast.error('图片上传失败：' + error.message)
+      } else {
+        const n = [...chapters]
+        const prev = n[cIdx].lessons[lIdx].content || ''
+        n[cIdx].lessons[lIdx].content = `${prev}${prev ? '\n\n' : ''}![图片](private://${path})`
+        setChapters(n)
+        toast.success('图片已插入正文，审核通过后自动公开')
+      }
+    } finally {
+      setUploadingArticleImg(null)
+      e.target.value = ''
+    }
+  }
+
   const handleSubmit = async (submit: boolean) => {
-    // 检查有没有没确认上传或正在上传的文件
     for (const ch of chapters) {
       for (const lesson of ch.lessons || []) {
         if (lesson.uploading) {
@@ -205,7 +221,7 @@ export default function CourseForm({
           return
         }
         if (lesson.pendingFile && !lesson.url) {
-          toast.warning(`课时「${lesson.title}」已选择文件，请先点击红框里的「确认上传」`)
+          toast.warning(`课时「${lesson.title}」已选择文件，请先点击「确认上传」`)
           return
         }
       }
@@ -316,25 +332,39 @@ export default function CourseForm({
                     style={{ ...inputStyle, width: 100, marginBottom: 0, fontSize: 12 }}
                   >
                     <option value="video">视频</option>
-                    <option value="doc">文档/PDF</option>
+                    <option value="doc">文档 / PDF / 图片</option>
                     <option value="article">图文专栏</option>
                   </select>
                   <button type="button" onClick={() => deleteLesson(cIdx, lIdx)} style={{ padding: '0 10px', height: 36, background: 'transparent', border: '1px solid #ff4444', color: '#ff4444', borderRadius: 6, cursor: 'pointer', fontSize: 12 }}>删除节</button>
                 </div>
 
                 {lesson.type === 'article' ? (
-                  <textarea
-                    value={lesson.content || ''}
-                    onChange={e => { const n = [...chapters]; n[cIdx].lessons[lIdx].content = e.target.value; setChapters(n) }}
-                    placeholder="图文专栏内容（支持 Markdown）"
-                    rows={5}
-                    style={{ ...inputStyle, marginBottom: 0, fontSize: 12, resize: 'vertical' }}
-                  />
+                  <>
+                    <textarea
+                      value={lesson.content || ''}
+                      onChange={e => { const n = [...chapters]; n[cIdx].lessons[lIdx].content = e.target.value; setChapters(n) }}
+                      placeholder="在此输入图文内容（支持 Markdown 或 HTML，例如：![图片说明](图片链接)）"
+                      rows={6}
+                      style={{ ...inputStyle, marginBottom: 6, fontSize: 12, resize: 'vertical' }}
+                    />
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <label style={{ fontSize: 11, color: 'var(--cyan)', cursor: 'pointer', border: '1px solid var(--cyan)', padding: '3px 8px', borderRadius: 4 }}>
+                        {uploadingArticleImg === `${cIdx}-${lIdx}` ? '图片上传中...' : '+ 上传图片插入正文'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={e => handleArticleImageUpload(e, cIdx, lIdx)}
+                          style={{ display: 'none' }}
+                        />
+                      </label>
+                      <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>图片审核通过后会自动公开展示</span>
+                    </div>
+                  </>
                 ) : (
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '8px', border: '1px solid rgba(0,212,255,0.2)', borderRadius: 6, background: 'rgba(0,0,0,0.15)' }}>
                     <input
                       type="file"
-                      accept={lesson.type === 'video' ? 'video/*' : '.pdf,.doc,.docx'}
+                      accept={lesson.type === 'video' ? 'video/*' : '.pdf,.doc,.docx,image/*'}
                       onChange={e => handleFileSelect(e, cIdx, lIdx, lesson.type)}
                       style={{ fontSize: 11, flex: 1, minWidth: 160 }}
                       disabled={lesson.uploading}

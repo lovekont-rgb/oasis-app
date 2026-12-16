@@ -133,26 +133,43 @@ export async function rejectPortfolioForm(formData: FormData): Promise<void> {
 // ===== 课程审核 =====
 
 async function publishChapters(supabase: any, chapters: any[]) {
-  const result = JSON.parse(JSON.stringify(chapters || []));
+  const result = JSON.parse(JSON.stringify(chapters || []))
+
+  async function copyPath(path: string): Promise<{ url?: string; error?: string }> {
+    const { data: blob, error } = await supabase.storage.from('course-submissions').download(path)
+    if (error || !blob) return { error: `私有文件读取失败：${path}` }
+    const ext = path.split('.').pop() || 'bin'
+    const newPath = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
+    const arrayBuffer = await blob.arrayBuffer()
+    const { error: upErr } = await supabase.storage.from('course-assets').upload(newPath, arrayBuffer, {
+      contentType: blob.type || 'application/octet-stream',
+    })
+    if (upErr) return { error: `公开文件上传失败：${upErr.message}` }
+    const { data: pub } = supabase.storage.from('course-assets').getPublicUrl(newPath)
+    return { url: pub.publicUrl }
+  }
+
   for (const ch of result) {
     for (const lesson of ch.lessons || []) {
       if (typeof lesson.url === 'string' && lesson.url.startsWith('private://')) {
-        const path = lesson.url.slice('private://'.length);
-        const { data: blob, error } = await supabase.storage.from('course-submissions').download(path);
-        if (error || !blob) return { error: `私有文件读取失败：${path}` };
-        const ext = path.split('.').pop() || 'bin';
-        const newPath = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-        const arrayBuffer = await blob.arrayBuffer();
-        const { error: upErr } = await supabase.storage.from('course-assets').upload(newPath, arrayBuffer, {
-          contentType: blob.type || 'application/octet-stream',
-        });
-        if (upErr) return { error: `公开文件上传失败：${upErr.message}` };
-        const { data: pub } = supabase.storage.from('course-assets').getPublicUrl(newPath);
-        lesson.url = pub.publicUrl;
+        const path = lesson.url.slice('private://'.length)
+        const copied = await copyPath(path)
+        if (copied.error) return { error: copied.error }
+        lesson.url = copied.url
+      }
+
+      if (typeof lesson.content === 'string' && lesson.content.includes('private://')) {
+        const matches = Array.from(new Set(lesson.content.match(/private:\/\/[^\s)"']+/g) || []))
+        for (const m of matches) {
+          const path = m.slice('private://'.length)
+          const copied = await copyPath(path)
+          if (copied.error) return { error: copied.error }
+          lesson.content = lesson.content.split(m).join(copied.url!)
+        }
       }
     }
   }
-  return { chapters: result };
+  return { chapters: result }
 }
 
 export async function approveCourse(id: number) {
