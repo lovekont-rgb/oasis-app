@@ -11,7 +11,6 @@ async function DashboardData({ userId, username }: { userId: string, username: s
 
   const { count: learningCount } = await supabase.from('learning_progress').select('*', { count: 'exact', head: true }).eq('user_id', userId);
   const { count: portfolioCount } = await supabase.from('portfolios').select('*', { count: 'exact', head: true }).eq('user_id', userId);
-  const { count: courseCount } = await supabase.from('courses').select('*', { count: 'exact', head: true }).eq('author_id', userId);
   const { data: portfolios } = await supabase.from('portfolios').select('likes_count, dislikes_count').eq('user_id', userId);
   const likes = (portfolios || []).reduce((acc, p) => acc + (p.likes_count || 0), 0);
   const dislikes = (portfolios || []).reduce((acc, p) => acc + (p.dislikes_count || 0), 0);
@@ -37,7 +36,6 @@ async function DashboardData({ userId, username }: { userId: string, username: s
   const stats = [
     { label: '已学课时', value: learningCount || 0 },
     { label: '发布作品', value: portfolioCount || 0 },
-    { label: '我的课程', value: courseCount || 0 },
     { label: '获赞 / 踩', value: `${likes} / ${dislikes}` },
     { label: '我的收藏', value: collectCount || 0 },
     { label: '我的提问', value: qaCount || 0 },
@@ -118,14 +116,9 @@ export default async function DashboardPage() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px', gap: 12, flexWrap: 'wrap' }}>
         <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)' }}>数据概览</h1>
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-          <Link href="/dashboard/courses" style={{ padding: '10px 20px', borderRadius: '100px', border: '1px solid var(--cyan)', color: 'var(--cyan)', textDecoration: 'none', fontSize: '14px', fontWeight: 700 }}>
-            我的课程 →
-          </Link>
-          <Link href={`/portfolio/author/${encodeURIComponent(username)}`} style={{ padding: '10px 20px', borderRadius: '100px', background: 'linear-gradient(120deg, var(--cyan), #4ae0ff)', color: '#05070d', fontWeight: 700, textDecoration: 'none', fontSize: '14px', boxShadow: '0 0 20px rgba(0,212,255,0.3)' }}>
-            查看我的主页 →
-          </Link>
-        </div>
+        <Link href={`/portfolio/author/${encodeURIComponent(username)}`} style={{ padding: '10px 20px', borderRadius: '100px', background: 'linear-gradient(120deg, var(--cyan), #4ae0ff)', color: '#05070d', fontWeight: 700, textDecoration: 'none', fontSize: '14px', boxShadow: '0 0 20px rgba(0,212,255,0.3)' }}>
+          查看我的主页 →
+        </Link>
       </div>
 
       <Suspense fallback={<div style={{ color: 'var(--text-secondary)' }}>数据加载中…</div>}>
