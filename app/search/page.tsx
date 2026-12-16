@@ -6,9 +6,9 @@ export const instant = false
 function highlightText(text: string, query: string) {
   if (!text || !query) return text
   const parts = text.split(new RegExp(`(${query})`, 'gi'))
-  return parts.map((part, i) => 
-    part.toLowerCase() === query.toLowerCase() 
-      ? <span key={i} style={{ color: 'var(--cyan)', fontWeight: 'bold' }}>{part}</span> 
+  return parts.map((part, i) =>
+    part.toLowerCase() === query.toLowerCase()
+      ? <span key={i} style={{ color: 'var(--cyan)', fontWeight: 'bold' }}>{part}</span>
       : part
   )
 }
@@ -19,14 +19,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   const supabase = await createClient()
 
-  // 如果没有输入关键词，展示“标签聚合大厅”
   if (!query) {
     const [{ data: promptTags }, { data: toolTags }, { data: portfolioTags }] = await Promise.all([
       supabase.from('prompt_library').select('tags').not('tags', 'is', null).limit(500),
       supabase.from('tools').select('tags').not('tags', 'is', null).limit(200),
       supabase.from('portfolios').select('tags').not('tags', 'is', null).eq('status', 'approved').limit(200)
     ])
-    
+
     const tagCounts: Record<string, number> = {}
     const processTags = (data: any[]) => data?.forEach(d => d.tags?.forEach((t: string) => { tagCounts[t] = (tagCounts[t] || 0) + 1 }))
     processTags(promptTags || []); processTags(toolTags || []); processTags(portfolioTags || [])
@@ -45,13 +44,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           </h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
             {hotTags.map(([tag, count], i) => (
-              <Link 
-                key={tag} 
+              <Link
+                key={tag}
                 href={`/search?q=${encodeURIComponent(tag)}`}
-                style={{ 
+                style={{
                   padding: '8px 16px', borderRadius: '100px', background: 'rgba(0, 212, 255, 0.05)', border: '1px solid var(--border-subtle)',
                   display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none', transition: 'all 0.2s',
-                  fontSize: i < 5 ? '15px' : '13px', 
+                  fontSize: i < 5 ? '15px' : '13px',
                   color: i < 5 ? 'var(--cyan)' : 'var(--text-secondary)',
                   fontWeight: i < 5 ? 'bold' : 'normal'
                 }}
@@ -65,22 +64,21 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     )
   }
 
-  // ==========================================
-  // 【核心修复】：解决 Supabase 搜索 tags 报错的问题
-  // ==========================================
   const searchPattern = `%${query}%`
   const queryLower = query.toLowerCase()
 
-  // 1. 数据库只查标题和描述（最稳定）
   const [{ data: courses }, { data: projects }, { data: rawTools }, { data: rawPrompts }, { data: rawPortfolios }] = await Promise.all([
-    supabase.from('courses').select('*').or(`title.ilike.${searchPattern},description.ilike.${searchPattern}`),
+    supabase
+      .from('courses')
+      .select('*')
+      .eq('status', 'approved')
+      .or(`title.ilike.${searchPattern},description.ilike.${searchPattern}`),
     supabase.from('project_items').select('*').or(`title.ilike.${searchPattern},description.ilike.${searchPattern}`),
     supabase.from('tools').select('*').or(`name.ilike.${searchPattern},description.ilike.${searchPattern}`),
     supabase.from('prompt_library').select('*').or(`title.ilike.${searchPattern},content.ilike.${searchPattern}`),
     supabase.from('portfolios').select('*').eq('status', 'approved').or(`title.ilike.${searchPattern},content.ilike.${searchPattern}`)
   ])
 
-  // 2. 在内存中过滤标签匹配项（如果标签里包含了搜索词，也提取出来）
   const matchTags = (items: any[], tagsField: string) => {
     return items?.filter(item => item[tagsField]?.some((t: string) => t.toLowerCase().includes(queryLower)))
   }
@@ -89,7 +87,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const tagMatchedPrompts = matchTags(rawPrompts || [], 'tags')
   const tagMatchedPortfolios = matchTags(rawPortfolios || [], 'tags')
 
-  // 3. 合并结果并去重
   const mergeData = (base: any[], extra: any[]) => {
     const map = new Map()
     base?.forEach(item => map.set(item.id, item))
@@ -103,7 +100,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   const totalResults = (courses?.length || 0) + (projects?.length || 0) + tools.length + prompts.length + portfolios.length
 
-  // 提取关联标签
   const relatedTags = new Set<string>()
   tools.forEach(t => t.tags?.forEach((tag: string) => relatedTags.add(tag)))
   prompts.forEach(p => p.tags?.forEach((tag: string) => relatedTags.add(tag)))

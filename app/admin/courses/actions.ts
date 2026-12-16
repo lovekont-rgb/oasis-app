@@ -19,11 +19,15 @@ export async function createCourse(formData: FormData) {
     group_id: formData.get('group_id') ? Number(formData.get('group_id')) : null,
     syllabus: (formData.get('syllabus') as string).split('\n').filter(s => s.trim() !== ''),
     chips: (formData.get('chips') as string).split(/[,，]/).map(c => c.trim()).filter(c => c !== ''),
-    chapters: JSON.parse(formData.get('chapters') as string || '[]')
+    chapters: JSON.parse(formData.get('chapters') as string || '[]'),
+    status: 'approved',
+    approved_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
   }
   const { error } = await supabase.from('courses').insert(data)
   if (error) return { success: false, error: error.message }
-  revalidatePath('/admin/courses'); revalidatePath('/modules')
+  revalidatePath('/admin/courses')
+  revalidatePath('/modules')
   return { success: true }
 }
 
@@ -43,11 +47,14 @@ export async function updateCourse(id: number, formData: FormData) {
     group_id: formData.get('group_id') ? Number(formData.get('group_id')) : null,
     syllabus: (formData.get('syllabus') as string).split('\n').filter(s => s.trim() !== ''),
     chips: (formData.get('chips') as string).split(/[,，]/).map(c => c.trim()).filter(c => c !== ''),
-    chapters: JSON.parse(formData.get('chapters') as string || '[]')
+    chapters: JSON.parse(formData.get('chapters') as string || '[]'),
+    updated_at: new Date().toISOString(),
   }
   const { error } = await supabase.from('courses').update(data).eq('id', id)
   if (error) return { success: false, error: error.message }
-  revalidatePath('/admin/courses'); revalidatePath('/modules')
+  revalidatePath('/admin/courses')
+  revalidatePath('/modules')
+  revalidatePath(`/modules/${id}`)
   return { success: true }
 }
 
@@ -58,5 +65,6 @@ export async function deleteCourseAction(formData: FormData): Promise<void> {
   const id = Number(formData.get('id'))
   const supabase = await createClient()
   await supabase.from('courses').delete().eq('id', id)
-  revalidatePath('/admin/courses'); revalidatePath('/modules')
+  revalidatePath('/admin/courses')
+  revalidatePath('/modules')
 }

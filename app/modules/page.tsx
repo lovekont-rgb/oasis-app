@@ -5,11 +5,13 @@ export const instant = false
 
 export default async function ModulesPage() {
   const supabase = await createClient()
-  
-  // 强行拉取 12 大模块
+
   const { data: groups, error } = await supabase.from('course_groups').select('*').order('sort_order')
-  // 拉取课程做数量统计
-  const { data: courses } = await supabase.from('courses').select('id, group_id')
+  // 只统计审核通过的课程
+  const { data: courses } = await supabase
+    .from('courses')
+    .select('id, group_id')
+    .eq('status', 'approved')
 
   if (error) {
     return <div style={{ padding: 40 }}>读取数据失败：{error.message}</div>
@@ -28,12 +30,12 @@ export default async function ModulesPage() {
       <div className="ui-grid-3" style={{ marginTop: '48px' }}>
         {groups?.map((group, index) => {
           const count = courses?.filter(c => c.group_id === group.id).length || 0
-          
+
           return (
-            <Link 
-              key={group.id} 
-              href={`/modules/group/${group.id}`} 
-              className="ui-card" 
+            <Link
+              key={group.id}
+              href={`/modules/group/${group.id}`}
+              className="ui-card"
               style={{ padding: '32px', display: 'flex', flexDirection: 'column', textDecoration: 'none', position: 'relative', overflow: 'hidden' }}
             >
               <div style={{ position: 'absolute', right: '-10px', bottom: '-15px', fontSize: '120px', fontWeight: 900, fontFamily: 'Orbitron, sans-serif', color: 'rgba(255, 255, 255, 0.02)', lineHeight: 1, pointerEvents: 'none' }}>

@@ -13,16 +13,25 @@ export default async function AdminDashboard() {
     { count: pendingPortfolioCount },
     { count: pendingQuestionCount },
     { count: pendingReplyCount },
+    { count: pendingCourseCount },
+    { count: pendingRevisionCount },
   ] = await Promise.all([
-    supabase.from('courses').select('*', { count: 'exact', head: true }),
+    supabase.from('courses').select('*', { count: 'exact', head: true }).eq('status', 'approved'),
     supabase.from('tools').select('*', { count: 'exact', head: true }),
     supabase.from('prompts').select('*', { count: 'exact', head: true }),
     supabase.from('portfolios').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
     supabase.from('community_questions').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
     supabase.from('community_question_replies').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+    supabase.from('courses').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+    supabase.from('course_revisions').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
   ])
 
-  const pendingTotal = (pendingPortfolioCount || 0) + (pendingQuestionCount || 0) + (pendingReplyCount || 0)
+  const pendingTotal =
+    (pendingPortfolioCount || 0) +
+    (pendingQuestionCount || 0) +
+    (pendingReplyCount || 0) +
+    (pendingCourseCount || 0) +
+    (pendingRevisionCount || 0)
 
   return (
     <div>
@@ -52,7 +61,7 @@ export default async function AdminDashboard() {
             <h3 style={{ color: 'var(--text-secondary)', fontSize: '14px', marginBottom: '8px' }}>当前待审核</h3>
             <p style={{ fontSize: '32px', fontWeight: 800, color: pendingTotal > 0 ? 'var(--warn)' : 'var(--cyan)' }}>{pendingTotal}</p>
             <p style={{ fontSize: '12px', color: 'var(--text-dim)', marginTop: '8px' }}>
-              作品 {pendingPortfolioCount || 0} · 提问 {pendingQuestionCount || 0} · 回复 {pendingReplyCount || 0}
+              作品 {pendingPortfolioCount || 0} · 提问 {pendingQuestionCount || 0} · 回复 {pendingReplyCount || 0} · 课程 {(pendingCourseCount || 0) + (pendingRevisionCount || 0)}
             </p>
           </div>
         </Link>

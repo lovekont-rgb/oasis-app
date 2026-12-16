@@ -1,26 +1,33 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { approvePortfolio, rejectPortfolio, approveQuestion, rejectQuestion, approveReply, rejectReply } from './actions';
 import { toast } from '@/app/components/Toast';
 
-export default function ReviewClient({ 
-  initialPortfolios, 
+export default function ReviewClient({
+  initialPortfolios,
   initialQuestions,
   initialReplies,
-}: { 
-  initialPortfolios: any[], 
-  initialQuestions: any[],
-  initialReplies: any[],
+  initialCourses,
+  initialRevisions,
+}: {
+  initialPortfolios: any[];
+  initialQuestions: any[];
+  initialReplies: any[];
+  initialCourses: any[];
+  initialRevisions: any[];
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<'portfolio' | 'question' | 'reply'>('portfolio');
-  
+  const [tab, setTab] = useState<'portfolio' | 'question' | 'reply' | 'course'>('portfolio');
+
   const [portfolios, setPortfolios] = useState(initialPortfolios);
   const [questions, setQuestions] = useState(initialQuestions);
   const [replies, setReplies] = useState(initialReplies);
-  
+  const courses = initialCourses;
+  const revisions = initialRevisions;
+
   const [rejectId, setRejectId] = useState<number | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [loading, setLoading] = useState(false);
@@ -29,7 +36,6 @@ export default function ReviewClient({
     setLoading(true);
     const res = type === 'portfolio' ? await approvePortfolio(id) : await approveQuestion(id);
     setLoading(false);
-    
     if (res.success) {
       if (type === 'portfolio') setPortfolios(prev => prev.filter(p => p.id !== id));
       else setQuestions(prev => prev.filter(q => q.id !== id));
@@ -59,9 +65,8 @@ export default function ReviewClient({
       return;
     }
     if (!rejectId || !tab) return;
-    
     setLoading(true);
-    const res = tab === 'portfolio' 
+    const res = tab === 'portfolio'
       ? await rejectPortfolio(rejectId, rejectReason)
       : tab === 'question'
         ? await rejectQuestion(rejectId, rejectReason)
@@ -82,21 +87,37 @@ export default function ReviewClient({
   };
 
   const cardStyle: React.CSSProperties = {
-    background: 'var(--surface-card)', border: '1px solid var(--border-subtle)', borderRadius: 12, padding: 20, marginBottom: 16
+    background: 'var(--surface-card)',
+    border: '1px solid var(--border-subtle)',
+    borderRadius: 12,
+    padding: 20,
+    marginBottom: 16,
   };
+
+  const tabBtn = (key: typeof tab, label: string) => (
+    <button
+      onClick={() => setTab(key)}
+      style={{
+        padding: '8px 24px',
+        borderRadius: 100,
+        border: 'none',
+        cursor: 'pointer',
+        fontWeight: 'bold',
+        background: tab === key ? 'var(--cyan)' : 'transparent',
+        color: tab === key ? '#05070d' : 'var(--text-secondary)',
+      }}
+    >
+      {label}
+    </button>
+  );
 
   return (
     <>
       <div style={{ display: 'flex', gap: 16, marginBottom: 24, borderBottom: '1px solid var(--border-subtle)', paddingBottom: 16, flexWrap: 'wrap' }}>
-        <button onClick={() => setTab('portfolio')} style={{ padding: '8px 24px', borderRadius: 100, border: 'none', cursor: 'pointer', fontWeight: 'bold', background: tab === 'portfolio' ? 'var(--cyan)' : 'transparent', color: tab === 'portfolio' ? '#05070d' : 'var(--text-secondary)' }}>
-          待审作品 ({portfolios.length})
-        </button>
-        <button onClick={() => setTab('question')} style={{ padding: '8px 24px', borderRadius: 100, border: 'none', cursor: 'pointer', fontWeight: 'bold', background: tab === 'question' ? 'var(--cyan)' : 'transparent', color: tab === 'question' ? '#05070d' : 'var(--text-secondary)' }}>
-          待审提问 ({questions.length})
-        </button>
-        <button onClick={() => setTab('reply')} style={{ padding: '8px 24px', borderRadius: 100, border: 'none', cursor: 'pointer', fontWeight: 'bold', background: tab === 'reply' ? 'var(--cyan)' : 'transparent', color: tab === 'reply' ? '#05070d' : 'var(--text-secondary)' }}>
-          待审回复 ({replies.length})
-        </button>
+        {tabBtn('portfolio', `待审作品 (${portfolios.length})`)}
+        {tabBtn('question', `待审提问 (${questions.length})`)}
+        {tabBtn('reply', `待审回复 (${replies.length})`)}
+        {tabBtn('course', `待审课程 (${courses.length + revisions.length})`)}
       </div>
 
       {tab === 'portfolio' && (
@@ -161,9 +182,7 @@ export default function ReviewClient({
               <div key={item.id} style={cardStyle}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
                   <div>
-                    <h3 style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 8, color: 'var(--text-primary)' }}>
-                      回复：{item.question_title || '提问'}
-                    </h3>
+                    <h3 style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 8, color: 'var(--text-primary)' }}>回复：{item.question_title || '提问'}</h3>
                     <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8 }}>回复者：{item.user_name || '用户'}</p>
                     <p style={{ fontSize: 13, color: 'var(--text-dim)', whiteSpace: 'pre-wrap', maxWidth: 600 }}>{item.content}</p>
                   </div>
@@ -178,11 +197,51 @@ export default function ReviewClient({
         </div>
       )}
 
+      {tab === 'course' && (
+        <div>
+          <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12, color: 'var(--text-primary)' }}>新课程待审 ({courses.length})</h3>
+          {courses.length === 0 ? (
+            <div style={{ color: 'var(--text-dim)', marginBottom: 24 }}>暂无新课程待审</div>
+          ) : (
+            courses.map(c => (
+              <div key={c.id} style={cardStyle}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                  <div>
+                    <h3 style={{ fontSize: 16, fontWeight: 'bold', color: 'var(--text-primary)', marginBottom: 6 }}>{c.title}</h3>
+                    <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+                      作者：{c.author_name} · 访问级别：{c.access_level === 'logged_in' ? '普通用户课' : '公开课'}
+                    </p>
+                  </div>
+                  <Link href={`/admin/review/course/${c.id}`} style={{ padding: '8px 16px', borderRadius: 8, background: 'var(--cyan)', color: '#05070d', textDecoration: 'none', fontWeight: 700, fontSize: 13 }}>去审核</Link>
+                </div>
+              </div>
+            ))
+          )}
+
+          <h3 style={{ fontSize: 16, fontWeight: 700, margin: '24px 0 12px', color: 'var(--text-primary)' }}>已发布课程修改待审 ({revisions.length})</h3>
+          {revisions.length === 0 ? (
+            <div style={{ color: 'var(--text-dim)' }}>暂无修改待审</div>
+          ) : (
+            revisions.map(r => (
+              <div key={r.id} style={cardStyle}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                  <div>
+                    <h3 style={{ fontSize: 16, fontWeight: 'bold', color: 'var(--text-primary)', marginBottom: 6 }}>{r.course_title} · 修改版</h3>
+                    <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>修改者：{r.author_name}</p>
+                  </div>
+                  <Link href={`/admin/review/course/${r.course_id}?revision=${r.id}`} style={{ padding: '8px 16px', borderRadius: 8, background: 'var(--cyan)', color: '#05070d', textDecoration: 'none', fontWeight: 700, fontSize: 13 }}>去审核</Link>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
       {rejectId && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)', zIndex: 99999, display: 'grid', placeItems: 'center' }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)', zIndex: 99999, display: 'grid', placeItems: 'center' }}>
           <div style={{ background: 'var(--bg-void)', border: '1px solid var(--border-subtle)', borderRadius: 16, padding: 24, width: '100%', maxWidth: 400 }}>
             <h3 style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 16, color: 'var(--text-primary)' }}>填写驳回理由</h3>
-            <textarea 
+            <textarea
               value={rejectReason}
               onChange={e => setRejectReason(e.target.value)}
               rows={4}

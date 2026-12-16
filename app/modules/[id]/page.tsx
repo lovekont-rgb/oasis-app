@@ -8,8 +8,12 @@ export const instant = false
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const resolvedParams = await params
   const supabase = await createClient()
-  const { data: course } = await supabase.from('courses').select('title, description').eq('id', resolvedParams.id).single()
-  if (!course) return { title: '课程未找到 - OASIS' }
+  const { data: course } = await supabase
+    .from('courses')
+    .select('title, description, status')
+    .eq('id', resolvedParams.id)
+    .single()
+  if (!course || course.status !== 'approved') return { title: '课程未找到 - OASIS' }
   return {
     title: `${course.title} - OASIS 课程模块`,
     description: course.description || `学习 ${course.title} 课程，掌握 AIGC 核心交付能力。`,
@@ -19,19 +23,20 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function CourseDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = await params
   const courseId = resolvedParams.id
-  
+
   const supabase = await createClient()
   const { data: course } = await supabase.from('courses').select('*').eq('id', courseId).single()
 
-  if (!course) notFound()
-  
+  // 只允许审核通过的课程在前台展示
+  if (!course || course.status !== 'approved') notFound()
+
   let groupName = '全部课程'
   let groupId = ''
   if (course.group_id) {
     const { data: group } = await supabase.from('course_groups').select('name').eq('id', course.group_id).single()
-    if (group) { 
+    if (group) {
       groupName = group.name
-      groupId = course.group_id 
+      groupId = course.group_id
     }
   }
 
@@ -39,7 +44,6 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
 
   return (
     <main className="page-container">
-      
       <div style={{ marginBottom: '24px', fontSize: '14px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
         <Link href="/modules" style={{ color: 'var(--cyan)', textDecoration: 'none' }}>课程模块</Link>
         <span>/</span>
@@ -52,19 +56,17 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
         <span style={{ color: 'var(--text-primary)' }}>{course.title}</span>
       </div>
 
-      {/* 👇 替换为通用响应式类 */}
       <div className="responsive-grid">
-        
         <div>
           <div className="ui-badge"><span className="ui-badge-dot"></span>COURSE DETAILS</div>
-          
+
           <h1 style={{ fontSize: '2.2rem', fontWeight: 800, marginBottom: '20px', color: 'var(--text-primary)', display: 'flex', alignItems: 'flex-start', gap: '16px', flexWrap: 'wrap' }}>
             <span style={{ width: 48, height: 48, borderRadius: 12, background: 'rgba(0,212,255,0.1)', display: 'grid', placeItems: 'center', color: 'var(--cyan)', fontSize: '24px', flexShrink: 0 }}>
               {course.icon}
             </span>
             <span style={{ flex: 1, minWidth: '200px' }}>{course.title}</span>
           </h1>
-          
+
           <p style={{ fontSize: '1.05rem', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '32px' }}>
             {course.description}
           </p>
@@ -77,7 +79,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
           </div>
 
           <h3 style={{ fontSize: '1.4rem', fontWeight: 700, marginBottom: '20px', color: 'var(--text-primary)' }}>课程目录</h3>
-          
+
           <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
             {chapters.length > 0 ? (
               chapters.map((chapter: any, cIdx: number) => (
@@ -86,7 +88,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
                     <span style={{ width: 4, height: 16, background: 'var(--cyan)', borderRadius: '2px' }}></span>
                     {chapter.chapterTitle}
                   </h4>
-                  
+
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginLeft: '0' }}>
                     {chapter.lessons?.map((lesson: any, lIdx: number) => (
                       <div key={lIdx} className="ui-card" style={{ padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.02)', flexWrap: 'wrap', gap: '12px' }}>
@@ -96,8 +98,8 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
                           </span>
                           <span style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>{lesson.title}</span>
                         </div>
-                        
-                        <Link 
+
+                        <Link
                           href={`/learn/${course.id}?c=${cIdx}&l=${lIdx}`}
                           style={{ padding: '6px 16px', borderRadius: '100px', background: 'rgba(0, 212, 255, 0.1)', color: 'var(--cyan)', border: '1px solid rgba(0, 212, 255, 0.3)', textDecoration: 'none', fontSize: '12px', fontWeight: 'bold', whiteSpace: 'nowrap', transition: '0.3s' }}
                         >
@@ -114,7 +116,6 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
           </div>
         </div>
 
-        {/* 👇 加上 sticky-sidebar 类 */}
         <div className="sticky-sidebar">
           <div className="ui-card" style={{ marginBottom: '24px' }}>
             <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '16px' }}>核心大纲</h3>
@@ -149,7 +150,6 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
             开始学习本课程
           </Link>
         </div>
-
       </div>
     </main>
   )

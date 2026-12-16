@@ -1,18 +1,24 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
-import styles from '../../modules.module.css' // 👈 引入原版好看的样式
+import styles from '../../modules.module.css'
 
 export const instant = false
 
 export default async function GroupPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const supabase = await createClient()
-  
+
   const { data: group } = await supabase.from('course_groups').select('*').eq('id', id).single()
   if (!group) notFound()
 
-  const { data: courses } = await supabase.from('courses').select('*').eq('group_id', id).order('id')
+  // 只显示审核通过的课程
+  const { data: courses } = await supabase
+    .from('courses')
+    .select('*')
+    .eq('group_id', id)
+    .eq('status', 'approved')
+    .order('id')
 
   const renderAccessTag = (level: string) => {
     if (level === 'logged_in') return <span style={{ fontSize: '11px', padding: '2px 10px', borderRadius: '100px', border: '1px solid var(--cyan)', color: 'var(--cyan)', background: 'rgba(0, 212, 255, 0.05)', fontWeight: 600 }}>普通用户课</span>
@@ -38,8 +44,6 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
       <div className="ui-grid-2">
         {courses?.map((mod) => (
           <Link key={mod.id} href={`/modules/${mod.id}`} className="ui-card" style={{ display: 'flex', flexDirection: 'column', textDecoration: 'none' }}>
-            
-            {/* 头部：标题 + 权限标签 + 原版图标 */}
             <div className={styles.cardTop}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                 <h2 style={{ margin: 0 }}>{mod.title}</h2>
@@ -47,11 +51,10 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
               </div>
               <div className={styles.iconBox}>{mod.icon}</div>
             </div>
-            
+
             <div className={styles.meta}>{mod.meta}</div>
             <p className={styles.desc}>{mod.description}</p>
-            
-            {/* 原版大纲列表 */}
+
             <ul className={styles.syllabus}>
               {mod.syllabus?.map((item: string, i: number) => (
                 <li key={i}>
@@ -60,11 +63,9 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
                 </li>
               ))}
             </ul>
-            
-            {/* 原版先修要求 */}
+
             <div className={styles.prereq}>先修：<b>{mod.prereq}</b></div>
-            
-            {/* 原版标签 */}
+
             <div className={styles.chips}>
               {mod.chips?.map((chip: string, i: number) => (
                 <span key={i} className={styles.chip}>{chip}</span>
