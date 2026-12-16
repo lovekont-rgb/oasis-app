@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from '@/app/components/Toast'
 import { saveUserCourse } from './actions'
-import * as tus from 'tus-js-client'
 
 export default function CourseForm({
   userId,
@@ -41,8 +40,7 @@ export default function CourseForm({
       ...ch,
       lessons: (ch.lessons || []).map((l: any) => ({
         ...l,
-        // 每个课时增加上传状态字段
-        uploadProgress: l.url && l.url.startsWith('private://') ? 100 : 0,
+        uploadProgress: l.url ? 100 : 0,
         uploading: false,
         pendingFile: null as File | null,
       })),
@@ -60,38 +58,74 @@ export default function CourseForm({
   }
 
   const addChapter = () => setChapters([...chapters, { chapterTitle: '新章节', lessons: [] }])
+
   const addLesson = (cIdx: number) => {
     const n = [...chapters]
     n[cIdx].lessons = n[cIdx].lessons || []
-    n[cIdx].lessons.push({ title: '新课时', type: 'video', url: '', uploadProgress: 0, uploading: false, pendingFile: null })
+    n[cIdx].lessons.push({
+      title: '新课时',
+      type: 'video',
+      url: '',
+      content: '',
+      uploadProgress: 0,
+      uploading: false,
+      pendingFile: null,
+    })
     setChapters(n)
   }
+
   const deleteChapter = (cIdx: number) => setChapters(chapters.filter((_, i) => i !== cIdx))
+
   const deleteLesson = (cIdx: number, lIdx: number) => {
     const n = [...chapters]
     n[cIdx].lessons = n[cIdx].lessons.filter((_: any, i: number) => i !== lIdx)
     setChapters(n)
   }
 
-  // 选择文件时，只暂存文件，不上传
+  // 选择文件：只暂存，不自动上传
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>, cIdx: number, lIdx: number, type: string) => {
     const file = e.target.files?.[0]
     if (!file) return
+
     const n = [...chapters]
     n[cIdx].lessons[lIdx].pendingFile = file
     n[cIdx].lessons[lIdx].type = type
+    n[cIdx].lessons[lIdx].url = ''
     n[cIdx].lessons[lIdx].uploadProgress = 0
+    n[cIdx].lessons[lIdx].uploading = false
     setChapters(n)
   }
 
-  // 点击“确认上传”后才真正上传
+  // 点击“确认上传”后真正上传
   const handleConfirmUpload = async (cIdx: number, lIdx: number) => {
-    const lesson = chapters[cIdx].lessons[lIdx]
-    const file = lesson.pendingFile
+    const file: File | null = chapters[cIdx].lessons[lIdx].pendingFile
     if (!file) return
 
-    const ext = file.name.split('.').pop()
-    const path = `${userId}/${Date.now()}-${Math.random().toString(36).substring(7)}.${ext}`
+    if (file.size > 50 * 1024 * 1024) {
+      toast.warning('文件超过 50MB，Supabase 默认上限为 50MB，若上传失败请压缩视频或去 Supabase 后台调大存储桶上限')
+    }
+
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session?.access_token) {
+      toast.error('登录状态已失效，请重新登录')
+      return
+    }
+
+    const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '')
+    const anonKey =
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      ''
+
+    if (!supabaseUrl) {
+      toast.error('缺少 Supabase 地址配置')
+      return
+    }
+
+    const ext = file.name.split('.').pop() || 'bin'
+    const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
+    const encodedPath = path.split('/').map(encodeURIComponent).join('/')
+    const uploadUrl = `${supabaseUrl}/storage/v1/object/course-submissions/${encodedPath}`
 
     setChapters(prev => {
       const n = [...prev]
@@ -101,78 +135,77 @@ export default function CourseForm({
     })
 
     try {
-      const { data: { session } } = await supabase.auth.getSession()
-      if (!session) {
-        toast.error('登录状态失效，请重新登录')
-        return
-      }
-
       await new Promise<void>((resolve, reject) => {
-        const upload = new tus.Upload(file, {
-          endpoint: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/upload/resumable`,
-          retryDelays: [0, 3000, 5000, 10000],
-          headers: {
-            authorization: `Bearer ${session.access_token}`,
-            'x-upsert': 'true',
-          },
-          uploadDataDuringCreation: true,
-          removeFingerprintOnSuccess: true,
-          metadata: {
-            bucketName: 'course-submissions',
-            objectName: path,
-            contentType: file.type || 'application/octet-stream',
-            cacheControl: 3600,
-          },
-          chunkSize: 6 * 1024 * 1024, // 6MB 分块
-          onError: (error) => {
-            reject(error)
-          },
-          onProgress: (bytesUploaded, bytesTotal) => {
-            const percent = Math.round((bytesUploaded / bytesTotal) * 100)
+        const xhr = new XMLHttpRequest()
+        xhr.open('POST', uploadUrl, true)
+        xhr.setRequestHeader('Authorization', `Bearer ${session.access_token}`)
+        if (anonKey) xhr.setRequestHeader('apikey', anonKey)
+        xhr.setRequestHeader('x-upsert', 'true')
+        xhr.setRequestHeader('cache-control', '3600')
+        xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream')
+
+        xhr.timeout = 10 * 60 * 1000
+
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable) {
+            const percent = Math.round((ev.loaded / ev.total) * 100)
             setChapters(prev => {
               const n = [...prev]
               n[cIdx].lessons[lIdx].uploadProgress = percent
               return n
             })
-          },
-          onSuccess: () => {
+          }
+        }
+
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
             resolve()
-          },
-        })
-        upload.start()
+          } else {
+            let msg = `上传失败 (${xhr.status})`
+            try {
+              const json = JSON.parse(xhr.responseText)
+              if (json?.message) msg = json.message
+            } catch {}
+            reject(new Error(msg))
+          }
+        }
+
+        xhr.onerror = () => reject(new Error('网络异常，上传失败'))
+        xhr.ontimeout = () => reject(new Error('上传超时，请检查网络后重试'))
+
+        xhr.send(file)
       })
 
-      // 上传成功
       setChapters(prev => {
         const n = [...prev]
         n[cIdx].lessons[lIdx].url = `private://${path}`
-        n[cIdx].lessons[lIdx].uploading = false
         n[cIdx].lessons[lIdx].uploadProgress = 100
+        n[cIdx].lessons[lIdx].uploading = false
         n[cIdx].lessons[lIdx].pendingFile = null
         return n
       })
-      toast.success('视频上传成功')
+      toast.success('上传成功，审核通过后自动公开')
     } catch (err: any) {
-      toast.error('上传失败：' + (err.message || '请重试'))
       setChapters(prev => {
         const n = [...prev]
         n[cIdx].lessons[lIdx].uploading = false
         n[cIdx].lessons[lIdx].uploadProgress = 0
         return n
       })
+      toast.error(err?.message || '上传失败')
     }
   }
 
   const handleSubmit = async (submit: boolean) => {
-    // 检查是否有未上传完成的文件
+    // 检查有没有没确认上传或正在上传的文件
     for (const ch of chapters) {
       for (const lesson of ch.lessons || []) {
-        if (lesson.pendingFile && !lesson.url) {
-          toast.warning(`课时「${lesson.title}」还有文件未上传，请先点击确认上传`)
-          return
-        }
         if (lesson.uploading) {
           toast.warning(`课时「${lesson.title}」正在上传中，请等待上传完成`)
+          return
+        }
+        if (lesson.pendingFile && !lesson.url) {
+          toast.warning(`课时「${lesson.title}」已选择文件，请先点击红框里的「确认上传」`)
           return
         }
       }
@@ -180,7 +213,10 @@ export default function CourseForm({
 
     setSaving(true)
     const payload = {
-      title, icon, meta, description,
+      title,
+      icon,
+      meta,
+      description,
       detailed_description: detailedDescription,
       prereq,
       group_id: groupId ? Number(groupId) : null,
@@ -188,21 +224,24 @@ export default function CourseForm({
       syllabus: syllabus.split('\n').map((s: string) => s.trim()).filter(Boolean),
       chips: chips.split(/[,，]/).map((s: string) => s.trim()).filter(Boolean),
       chapters: chapters.map(ch => ({
-        ...ch,
+        chapterTitle: ch.chapterTitle,
         lessons: (ch.lessons || []).map((l: any) => ({
           title: l.title,
           type: l.type,
-          url: l.url,
-          content: l.content,
+          url: l.url || '',
+          content: l.content || '',
         })),
       })),
     }
+
     const res = await saveUserCourse(payload, submit, courseId, revisionId)
     setSaving(false)
+
     if (!res.success) {
       toast.error(res.error || '保存失败')
       return
     }
+
     toast.success(submit ? '已提交审核' : '草稿已保存')
     if (submit) {
       router.push('/dashboard/courses')
@@ -264,7 +303,16 @@ export default function CourseForm({
                   />
                   <select
                     value={lesson.type}
-                    onChange={e => { const n = [...chapters]; n[cIdx].lessons[lIdx].type = e.target.value; n[cIdx].lessons[lIdx].url = ''; n[cIdx].lessons[lIdx].content = ''; n[cIdx].lessons[lIdx].pendingFile = null; setChapters(n) }}
+                    onChange={e => {
+                      const n = [...chapters]
+                      n[cIdx].lessons[lIdx].type = e.target.value
+                      n[cIdx].lessons[lIdx].url = ''
+                      n[cIdx].lessons[lIdx].content = ''
+                      n[cIdx].lessons[lIdx].pendingFile = null
+                      n[cIdx].lessons[lIdx].uploadProgress = 0
+                      n[cIdx].lessons[lIdx].uploading = false
+                      setChapters(n)
+                    }}
                     style={{ ...inputStyle, width: 100, marginBottom: 0, fontSize: 12 }}
                   >
                     <option value="video">视频</option>
@@ -283,41 +331,53 @@ export default function CourseForm({
                     style={{ ...inputStyle, marginBottom: 0, fontSize: 12, resize: 'vertical' }}
                   />
                 ) : (
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '8px', border: '1px solid rgba(0,212,255,0.2)', borderRadius: 6, background: 'rgba(0,0,0,0.15)' }}>
                     <input
                       type="file"
                       accept={lesson.type === 'video' ? 'video/*' : '.pdf,.doc,.docx'}
                       onChange={e => handleFileSelect(e, cIdx, lIdx, lesson.type)}
-                      style={{ fontSize: 11, flex: 1 }}
+                      style={{ fontSize: 11, flex: 1, minWidth: 160 }}
                       disabled={lesson.uploading}
                     />
 
-                    {/* 未选择文件时 */}
-                    {!lesson.pendingFile && !lesson.url && (
-                      <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>未选择文件</span>
-                    )}
-
-                    {/* 已选择文件但未确认上传 */}
                     {lesson.pendingFile && !lesson.uploading && !lesson.url && (
-                      <button
-                        type="button"
-                        onClick={() => handleConfirmUpload(cIdx, lIdx)}
-                        style={{ padding: '4px 12px', background: 'var(--cyan)', color: '#05070d', border: 'none', borderRadius: 6, cursor: 'pointer', fontSize: 11, fontWeight: 'bold' }}
-                      >
-                        确认上传
-                      </button>
+                      <>
+                        <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                          {lesson.pendingFile.name}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleConfirmUpload(cIdx, lIdx)}
+                          style={{
+                            padding: '4px 12px',
+                            background: 'var(--cyan)',
+                            color: '#05070d',
+                            border: 'none',
+                            borderRadius: 6,
+                            cursor: 'pointer',
+                            fontSize: 11,
+                            fontWeight: 'bold',
+                          }}
+                        >
+                          确认上传
+                        </button>
+                      </>
                     )}
 
-                    {/* 上传中显示进度 */}
                     {lesson.uploading && (
-                      <span style={{ fontSize: 11, color: 'var(--warn)' }}>
+                      <span style={{ fontSize: 12, color: 'var(--warn)', fontWeight: 'bold' }}>
                         上传中 {lesson.uploadProgress}%
                       </span>
                     )}
 
-                    {/* 上传成功 */}
                     {lesson.url && !lesson.uploading && (
-                      <span style={{ fontSize: 11, color: 'var(--green)' }}>已上传 ✓</span>
+                      <span style={{ fontSize: 12, color: 'var(--green)', fontWeight: 'bold' }}>
+                        已上传 ✓
+                      </span>
+                    )}
+
+                    {!lesson.pendingFile && !lesson.url && !lesson.uploading && (
+                      <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>未上传</span>
                     )}
                   </div>
                 )}
