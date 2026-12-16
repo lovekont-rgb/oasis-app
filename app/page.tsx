@@ -78,7 +78,7 @@ export default async function Home() {
           <span className={styles.outlineText}>不再止步于“会用”</span>
         </h1>
         <p className={styles.heroDesc}>
-          OASIS 以 <strong>作品交付</strong> 为导向。覆盖提示词工程、AI 绘画、AI 视频、Agent 工作流与商业实战——每一个阶段，都有可验证的产出。创意无线增长。
+          OASIS 以 <strong>作品交付</strong> 为导向。覆盖提示词工程、AI 绘画、AI 视频、Agent 工作流与商业实战——每一个阶段，都有可验证的产出。创意无限增长。
         </p>
         <div className={styles.btnGroup}>
           <Link href="/paths" className={styles.btnPrimary}>浏览学习路径 →</Link>
@@ -212,7 +212,7 @@ export default async function Home() {
       {/* 5. 底部 CTA */}
       <section className={styles.ctaBox}>
         <h2>开始构建你的 AIGC 作品集</h2>
-        <p>选择一个阶段，做出第一个可验证的交付物。学习 AIGC 最好的方式，从来不是看完所有教程。创意无线增长，从第一个作品开始。</p>
+        <p>选择一个阶段，做出第一个可验证的交付物。学习 AIGC 最好的方式，从来不是看完所有教程。创意无限增长，从第一个作品开始。</p>
         <Link href="/paths" className={styles.btnPrimary}>立即开始学习 →</Link>
       </section>
 
