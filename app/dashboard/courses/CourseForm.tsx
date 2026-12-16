@@ -29,7 +29,7 @@ export default function CourseForm({
   const [meta, setMeta] = useState(initialCourse?.meta || '')
   const [description, setDescription] = useState(initialCourse?.description || '')
   const [detailedDescription, setDetailedDescription] = useState(initialCourse?.detailed_description || '')
-  const [prereq, setPrereq] = useState(initialCourse?.prereq || '无')
+  const [prereq, setPrereq] = useState(initialCourse?.prereq || '')
   const [groupId, setGroupId] = useState(initialCourse?.group_id ? String(initialCourse.group_id) : '')
   const [accessLevel, setAccessLevel] = useState(
     ['public', 'logged_in'].includes(initialCourse?.access_level) ? initialCourse.access_level : 'public'
