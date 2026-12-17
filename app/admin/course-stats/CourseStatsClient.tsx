@@ -40,6 +40,23 @@ function todayStr() {
   return `${y}-${m}-${day}`
 }
 
+const thStyle: React.CSSProperties = {
+  padding: '14px 16px',
+  borderBottom: '1px solid var(--border-subtle)',
+  whiteSpace: 'nowrap',
+}
+
+const thCenterStyle: React.CSSProperties = {
+  ...thStyle,
+  textAlign: 'center',
+}
+
+const tdCenterStyle: React.CSSProperties = {
+  padding: '14px 16px',
+  textAlign: 'center',
+  whiteSpace: 'nowrap',
+}
+
 export default function CourseStatsClient({
   stats,
   summary,
@@ -164,7 +181,6 @@ export default function CourseStatsClient({
   }
 
   const handleExportAll = () => {
-    // 1. 总览
     const summaryRows = [
       { metric: '已发布课程数', value: summary.approved_course_count },
       { metric: '全部课程数', value: summary.total_course_count },
@@ -178,7 +194,6 @@ export default function CourseStatsClient({
       { metric: '导出时间', value: formatTime(new Date().toISOString()) },
     ]
 
-    // 2. 课程汇总
     const courseRows = stats.map(s => ({
       course_id: s.course_id,
       title: s.title,
@@ -195,7 +210,6 @@ export default function CourseStatsClient({
       last_learned_at: formatTime(s.last_learned_at),
     }))
 
-    // 3. 课时完成明细
     const lessonRows: any[] = []
     stats.forEach(s => {
       const list = lessonStatsMap[s.course_id] || []
@@ -212,7 +226,6 @@ export default function CourseStatsClient({
       })
     })
 
-    // 4. 学员课程明细
     const userCourseRows: any[] = []
     stats.forEach(s => {
       const list = userDetailsByCourse[s.course_id] || []
@@ -233,7 +246,6 @@ export default function CourseStatsClient({
       })
     })
 
-    // 5. 学员总览
     const learnerRows = learnerOverview.map(u => ({
       user_name: u.name,
       email: u.email,
@@ -487,7 +499,7 @@ export default function CourseStatsClient({
               <option value="recent">按最近学习时间排序</option>
             </select>
 
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text-secondary)', cursor: 'pointer' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text-secondary)', cursor: 'pointer', whiteSpace: 'nowrap' }}>
               <input type="checkbox" checked={onlyPublished} onChange={e => setOnlyPublished(e.target.checked)} />
               只看已发布
             </label>
@@ -535,20 +547,20 @@ export default function CourseStatsClient({
       {/* 课程汇总表格 */}
       {activeTab === 'courses' && (
         <div className="ui-card" style={{ padding: 0, overflowX: 'auto' }}>
-          <table style={{ width: '100%', minWidth: 950, borderCollapse: 'collapse', textAlign: 'left' }}>
+          <table style={{ width: '100%', minWidth: isSuperAdmin ? 1150 : 1000, borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead>
               <tr style={{ background: 'rgba(0,212,255,0.05)', color: 'var(--cyan)', fontSize: 13 }}>
-                <th style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)' }}>课程</th>
-                {isSuperAdmin && <th style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)' }}>来源</th>}
-                <th style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)' }}>作者</th>
-                <th style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)' }}>大模块</th>
-                <th style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)' }}>总课时</th>
-                <th style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)' }}>学习人数</th>
-                <th style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)' }}>打卡次数</th>
-                <th style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)' }}>完课人数</th>
-                <th style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)' }}>平均进度</th>
-                <th style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)' }}>最近学习</th>
-                <th style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)', textAlign: 'right' }}>操作</th>
+                <th style={thStyle}>课程</th>
+                {isSuperAdmin && <th style={thCenterStyle}>来源</th>}
+                <th style={thStyle}>作者</th>
+                <th style={thStyle}>大模块</th>
+                <th style={thCenterStyle}>总课时</th>
+                <th style={thCenterStyle}>学习人数</th>
+                <th style={thCenterStyle}>打卡次数</th>
+                <th style={thCenterStyle}>完课人数</th>
+                <th style={thCenterStyle}>平均进度</th>
+                <th style={{ ...thStyle, textAlign: 'center' }}>最近学习</th>
+                <th style={{ ...thStyle, textAlign: 'right' }}>操作</th>
               </tr>
             </thead>
             <tbody>
@@ -561,18 +573,22 @@ export default function CourseStatsClient({
                         <span>{item.icon}</span>
                         <div>
                           <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{item.title}</div>
-                          <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>
+                          <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2, whiteSpace: 'nowrap' }}>
                             {accessLabel(item.access_level)} · <span style={{ color: st.color }}>{st.text}</span>
                           </div>
                         </div>
                       </div>
                     </td>
+
                     {isSuperAdmin && (
-                      <td style={{ padding: '14px 16px' }}>
+                      <td style={tdCenterStyle}>
                         <span
                           style={{
+                            display: 'inline-block',
+                            whiteSpace: 'nowrap',
                             fontSize: 11,
-                            padding: '2px 8px',
+                            padding: '3px 10px',
+                            lineHeight: 1.4,
                             borderRadius: 100,
                             border: '1px solid',
                             borderColor: item.author_id ? 'var(--cyan)' : '#ffd700',
@@ -583,18 +599,44 @@ export default function CourseStatsClient({
                         </span>
                       </td>
                     )}
-                    <td style={{ padding: '14px 16px', color: 'var(--text-secondary)' }}>{item.author_name}</td>
-                    <td style={{ padding: '14px 16px', color: 'var(--text-secondary)' }}>{item.group_name}</td>
-                    <td style={{ padding: '14px 16px', color: 'var(--text-primary)', fontFamily: 'Orbitron, sans-serif' }}>{item.total_lessons}</td>
-                    <td style={{ padding: '14px 16px', color: 'var(--cyan)', fontWeight: 700, fontFamily: 'Orbitron, sans-serif' }}>{item.learner_count}</td>
-                    <td style={{ padding: '14px 16px', color: 'var(--text-primary)', fontFamily: 'Orbitron, sans-serif' }}>{item.checkin_count}</td>
-                    <td style={{ padding: '14px 16px', color: 'var(--green)', fontWeight: 700, fontFamily: 'Orbitron, sans-serif' }}>{item.completed_count}</td>
-                    <td style={{ padding: '14px 16px', color: 'var(--text-secondary)' }}>{item.avg_progress}%</td>
-                    <td style={{ padding: '14px 16px', color: 'var(--text-dim)' }}>{formatTime(item.last_learned_at)}</td>
-                    <td style={{ padding: '14px 16px', textAlign: 'right' }}>
+
+                    <td style={{ padding: '14px 16px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                      {item.author_name}
+                    </td>
+                    <td style={{ padding: '14px 16px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                      {item.group_name}
+                    </td>
+                    <td style={{ ...tdCenterStyle, color: 'var(--text-primary)', fontFamily: 'Orbitron, sans-serif' }}>
+                      {item.total_lessons}
+                    </td>
+                    <td style={{ ...tdCenterStyle, color: 'var(--cyan)', fontWeight: 700, fontFamily: 'Orbitron, sans-serif' }}>
+                      {item.learner_count}
+                    </td>
+                    <td style={{ ...tdCenterStyle, color: 'var(--text-primary)', fontFamily: 'Orbitron, sans-serif' }}>
+                      {item.checkin_count}
+                    </td>
+                    <td style={{ ...tdCenterStyle, color: 'var(--green)', fontWeight: 700, fontFamily: 'Orbitron, sans-serif' }}>
+                      {item.completed_count}
+                    </td>
+                    <td style={{ ...tdCenterStyle, color: 'var(--text-secondary)' }}>
+                      {item.avg_progress}%
+                    </td>
+                    <td style={{ ...tdCenterStyle, color: 'var(--text-dim)' }}>
+                      {formatTime(item.last_learned_at)}
+                    </td>
+                    <td style={{ padding: '14px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <Link
                         href={`/admin/course-stats/${item.course_id}`}
-                        style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid var(--cyan)', color: 'var(--cyan)', textDecoration: 'none', fontSize: 12, whiteSpace: 'nowrap' }}
+                        style={{
+                          padding: '6px 12px',
+                          borderRadius: 6,
+                          border: '1px solid var(--cyan)',
+                          color: 'var(--cyan)',
+                          textDecoration: 'none',
+                          fontSize: 12,
+                          whiteSpace: 'nowrap',
+                          display: 'inline-block',
+                        }}
                       >
                         {isSuperAdmin ? '详细统计' : '查看总览'}
                       </Link>
@@ -617,26 +659,38 @@ export default function CourseStatsClient({
       {/* 学员总览表格（超管） */}
       {isSuperAdmin && activeTab === 'learners' && (
         <div className="ui-card" style={{ padding: 0, overflowX: 'auto' }}>
-          <table style={{ width: '100%', minWidth: 760, borderCollapse: 'collapse', textAlign: 'left' }}>
+          <table style={{ width: '100%', minWidth: 820, borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead>
               <tr style={{ background: 'rgba(255,215,0,0.06)', color: '#ffd700', fontSize: 13 }}>
-                <th style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)' }}>学员</th>
-                <th style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)' }}>邮箱</th>
-                <th style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)' }}>学习课程数</th>
-                <th style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)' }}>完课课程数</th>
-                <th style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)' }}>累计打卡次数</th>
-                <th style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)' }}>最近学习时间</th>
+                <th style={thStyle}>学员</th>
+                <th style={thStyle}>邮箱</th>
+                <th style={thCenterStyle}>学习课程数</th>
+                <th style={thCenterStyle}>完课课程数</th>
+                <th style={thCenterStyle}>累计打卡次数</th>
+                <th style={{ ...thStyle, textAlign: 'center' }}>最近学习时间</th>
               </tr>
             </thead>
             <tbody>
               {filteredLearners.map(u => (
                 <tr key={u.user_id} style={{ borderBottom: '1px solid var(--border-subtle)', fontSize: 13 }}>
-                  <td style={{ padding: '14px 16px', fontWeight: 700, color: 'var(--text-primary)' }}>{u.name}</td>
-                  <td style={{ padding: '14px 16px', color: 'var(--text-secondary)' }}>{u.email || '—'}</td>
-                  <td style={{ padding: '14px 16px', color: 'var(--cyan)', fontFamily: 'Orbitron, sans-serif' }}>{u.learned_course_count}</td>
-                  <td style={{ padding: '14px 16px', color: 'var(--green)', fontFamily: 'Orbitron, sans-serif' }}>{u.completed_course_count}</td>
-                  <td style={{ padding: '14px 16px', color: 'var(--text-primary)', fontFamily: 'Orbitron, sans-serif' }}>{u.total_checkins}</td>
-                  <td style={{ padding: '14px 16px', color: 'var(--text-dim)' }}>{formatTime(u.last_learned_at)}</td>
+                  <td style={{ padding: '14px 16px', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
+                    {u.name}
+                  </td>
+                  <td style={{ padding: '14px 16px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                    {u.email || '—'}
+                  </td>
+                  <td style={{ ...tdCenterStyle, color: 'var(--cyan)', fontFamily: 'Orbitron, sans-serif' }}>
+                    {u.learned_course_count}
+                  </td>
+                  <td style={{ ...tdCenterStyle, color: 'var(--green)', fontFamily: 'Orbitron, sans-serif' }}>
+                    {u.completed_course_count}
+                  </td>
+                  <td style={{ ...tdCenterStyle, color: 'var(--text-primary)', fontFamily: 'Orbitron, sans-serif' }}>
+                    {u.total_checkins}
+                  </td>
+                  <td style={{ ...tdCenterStyle, color: 'var(--text-dim)' }}>
+                    {formatTime(u.last_learned_at)}
+                  </td>
                 </tr>
               ))}
               {filteredLearners.length === 0 && (
