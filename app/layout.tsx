@@ -7,7 +7,7 @@ import { Suspense } from 'react'
 import NetworkStatus from './components/NetworkStatus'
 import BFCacheCleaner from './components/BFCacheCleaner'
 
-export const metadata = { title: 'OASIS | 创意无线增长' }
+export const metadata = { title: 'OASIS | 创意无限增长' }
 
 async function NavbarWrapper() {
   const supabase = await createClient()
