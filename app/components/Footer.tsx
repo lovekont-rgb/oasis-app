@@ -17,10 +17,10 @@ export default function Footer() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
               <div style={{ width: 32, height: 32, borderRadius: 10, background: 'linear-gradient(135deg, var(--violet), var(--cyan))', display: 'grid', placeItems: 'center', color: '#fff', fontWeight: 900 }}>O</div>
               <span style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: 20, color: 'var(--text-primary)' }}>OASIS</span>
-              <span style={{ fontSize: 11, color: 'var(--text-dim)', fontFamily: 'Orbitron, monospace' }}>创意无线增长</span>
+              <span style={{ fontSize: 11, color: 'var(--text-dim)', fontFamily: 'Orbitron, monospace' }}>创意无限增长</span>
             </div>
             <p style={{ color: 'var(--text-secondary)', lineHeight: 1.7, fontSize: '13px' }}>
-              OASIS — 创意无线增长。以交付能力为导向的 AIGC 学习平台。黑色是画布，科技蓝是信号。
+              OASIS — 创意无限增长。以交付能力为导向的 AIGC 学习平台。黑色是画布，科技蓝是信号。
             </p>
           </div>
           
