@@ -3,19 +3,30 @@ import { createClient } from '@/lib/supabase/server';
 
 export const instant = false;
 
+function countLessons(chapters: any[]): number {
+  if (!Array.isArray(chapters)) return 0;
+  return chapters.reduce((sum, ch) => sum + (Array.isArray(ch?.lessons) ? ch.lessons.length : 0), 0);
+}
+
+function accessTag(level: string) {
+  if (level === 'logged_in') return { text: '普通用户课', color: 'var(--cyan)', border: 'var(--cyan)' };
+  if (level === 'advanced') return { text: '进阶课', color: 'var(--violet)', border: 'var(--violet)' };
+  if (level === 'private') return { text: '内部课', color: 'var(--warn)', border: 'var(--warn)' };
+  return { text: '公开课', color: 'var(--green)', border: 'var(--green)' };
+}
+
 export default async function AuthorPage(props: { params: Promise<{ name: string }> }) {
   const params = await props.params;
   const routeParam = decodeURIComponent(params.name || '');
   const supabase = await createClient();
 
-  // 1. 判断传进来的是不是一长串 UUID（比如 ba840ed2-cd00...）
   const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(routeParam);
 
-  let profile = null;
+  let profile: any = null;
   let items: any[] = [];
+  let courses: any[] = [];
 
   try {
-    // 2. 精准查询用户档案
     if (isUUID) {
       const { data } = await supabase.from('profiles').select('*').eq('id', routeParam).maybeSingle();
       profile = data;
@@ -24,23 +35,31 @@ export default async function AuthorPage(props: { params: Promise<{ name: string
       profile = data;
     }
 
-    // 3. 查询作品
     if (profile) {
-      // 查到了真实用户，按真实的 UUID 查作品
-      const { data } = await supabase
-        .from('portfolios')
-        .select('*')
-        .eq('user_id', profile.id)
-        .order('created_at', { ascending: false });
-      items = data || [];
-    } 
-    
-    // 如果没查到用户，或者按 ID 没查出作品，试着按传入的文字/ID 当作者名查一次兜底
+      const [{ data: workData }, { data: courseData }] = await Promise.all([
+        supabase
+          .from('portfolios')
+          .select('*')
+          .eq('user_id', profile.id)
+          .eq('status', 'approved')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('courses')
+          .select('id, title, icon, meta, description, access_level, group_id, chapters')
+          .eq('author_id', profile.id)
+          .eq('status', 'approved')
+          .order('id', { ascending: false }),
+      ]);
+      items = workData || [];
+      courses = courseData || [];
+    }
+
     if (items.length === 0) {
       const { data } = await supabase
         .from('portfolios')
         .select('*')
         .eq('author_name', routeParam)
+        .eq('status', 'approved')
         .order('created_at', { ascending: false });
       if (data) items = data;
     }
@@ -48,45 +67,58 @@ export default async function AuthorPage(props: { params: Promise<{ name: string
     console.error('查询作者信息失败:', err);
   }
 
-  // 4. 确定最终展示的内容
-  // 如果查到了用户，就显示用户的真实用户名；否则显示传进来的参数
+  // 查课程所属大模块
+  const groupIds = Array.from(new Set(courses.map((c: any) => c.group_id).filter(Boolean)));
+  const groupMap: Record<string, string> = {};
+  if (groupIds.length > 0) {
+    const { data: groups } = await supabase.from('course_groups').select('id, name').in('id', groupIds);
+    (groups || []).forEach((g: any) => {
+      groupMap[String(g.id)] = g.name;
+    });
+  }
+
   const displayName = profile?.username || (isUUID ? '匿名创作者' : routeParam) || '匿名创作者';
   const displayBio = profile?.bio || '热爱AIGC';
   const displayAvatar = profile?.avatar_url || null;
-  
-  // 计算获赞数
   const totalLikes = items.reduce((sum, item) => sum + (item.likes_count || 0), 0);
 
   return (
     <main className="page-container" style={{ paddingTop: 120, paddingBottom: 80 }}>
-      
       <div className="ui-badge" style={{ marginBottom: 24 }}>
         <span className="ui-badge-dot" />
         AUTHOR PROFILE
       </div>
 
-      {/* 个人名片（高度还原设计图） */}
-      <div 
-        className="ui-card" 
-        style={{ 
-          display: 'flex', 
-          alignItems: 'center', 
-          gap: 40, 
-          padding: '48px 64px', 
-          marginBottom: 64, 
+      <div
+        className="ui-card"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 40,
+          padding: '48px 64px',
+          marginBottom: 64,
           background: 'linear-gradient(145deg, rgba(14,20,38,0.8), rgba(5,7,13,0.9))',
           border: '1px solid var(--border-subtle)',
-          borderRadius: 24
+          borderRadius: 24,
+          flexWrap: 'wrap',
         }}
       >
-        {/* 头像 */}
-        <div style={{ 
-          width: 120, height: 120, borderRadius: '50%', 
-          background: 'linear-gradient(135deg, var(--violet), var(--cyan))', 
-          overflow: 'hidden', display: 'grid', placeItems: 'center', 
-          fontSize: 48, fontWeight: 'bold', color: '#fff', flexShrink: 0,
-          boxShadow: '0 0 40px rgba(0, 212, 255, 0.2)'
-        }}>
+        <div
+          style={{
+            width: 120,
+            height: 120,
+            borderRadius: '50%',
+            background: 'linear-gradient(135deg, var(--violet), var(--cyan))',
+            overflow: 'hidden',
+            display: 'grid',
+            placeItems: 'center',
+            fontSize: 48,
+            fontWeight: 'bold',
+            color: '#fff',
+            flexShrink: 0,
+            boxShadow: '0 0 40px rgba(0, 212, 255, 0.2)',
+          }}
+        >
           {displayAvatar ? (
             <img src={displayAvatar} alt={displayName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           ) : (
@@ -94,46 +126,85 @@ export default async function AuthorPage(props: { params: Promise<{ name: string
           )}
         </div>
 
-        {/* 信息区 */}
-        <div style={{ flex: 1 }}>
-          <h1 style={{ fontSize: '3rem', fontFamily: 'Syne, sans-serif', fontWeight: 900, color: '#fff', marginBottom: 12, letterSpacing: '-0.02em' }}>
+        <div style={{ flex: 1, minWidth: 240 }}>
+          <h1 style={{ fontSize: '2.5rem', fontFamily: 'Syne, sans-serif', fontWeight: 900, color: 'var(--text-primary)', marginBottom: 12, letterSpacing: '-0.02em' }}>
             {displayName}
           </h1>
           <p style={{ fontSize: 15, color: 'var(--text-secondary)', marginBottom: 24 }}>
             {displayBio}
           </p>
-          
-          {/* 数据栏 */}
-          <div style={{ display: 'flex', gap: 32, fontSize: 14, color: 'var(--text-primary)', marginBottom: 32, fontFamily: 'Orbitron, sans-serif' }}>
+
+          <div style={{ display: 'flex', gap: 32, fontSize: 14, color: 'var(--text-primary)', marginBottom: 24, fontFamily: 'Orbitron, sans-serif', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 20, fontWeight: 700 }}>{items.length}</span>
               <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>作品</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 20, fontWeight: 700 }}>1</span>
-              <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>粉丝</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 20, fontWeight: 700 }}>0</span>
-              <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>关注</span>
+              <span style={{ fontSize: 20, fontWeight: 700 }}>{courses.length}</span>
+              <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>课程</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 20, fontWeight: 700 }}>{totalLikes}</span>
               <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>获赞</span>
             </div>
           </div>
-
-          <button style={{ padding: '8px 32px', borderRadius: 100, background: 'transparent', border: '1px solid var(--border-glow)', color: 'var(--text-primary)', fontSize: 14, cursor: 'pointer', transition: '0.3s' }}>
-            已关注
-          </button>
         </div>
       </div>
 
-      {/* 作品列表 */}
+      <h2 style={{ fontSize: '2rem', fontFamily: 'Syne, sans-serif', fontWeight: 800, color: 'var(--text-primary)', marginBottom: 32 }}>
+        TA 发布的课程
+      </h2>
+
+      {courses.length === 0 ? (
+        <div style={{ textAlign: 'center', padding: '60px 0', border: '1px dashed var(--border-subtle)', borderRadius: 20, marginBottom: 64 }}>
+          <p style={{ color: 'var(--text-secondary)' }}>该创作者暂无已发布的课程。</p>
+        </div>
+      ) : (
+        <div className="ui-grid-3" style={{ marginBottom: 64 }}>
+          {courses.map((course: any) => {
+            const tag = accessTag(course.access_level || 'public');
+            const lessons = countLessons(course.chapters || []);
+            return (
+              <Link key={course.id} href={`/modules/${course.id}`} style={{ textDecoration: 'none' }}>
+                <div className="ui-card" style={{ padding: 24, height: '100%', display: 'flex', flexDirection: 'column' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <span style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(0,212,255,0.1)', display: 'grid', placeItems: 'center', color: 'var(--cyan)', fontSize: 20 }}>
+                        {course.icon || '📚'}
+                      </span>
+                      <div>
+                        <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+                          {course.title}
+                        </h3>
+                        <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+                          {course.group_id ? groupMap[String(course.group_id)] || '课程模块' : '课程模块'}
+                        </span>
+                      </div>
+                    </div>
+                    <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 100, border: `1px solid ${tag.border}`, color: tag.color, whiteSpace: 'nowrap' }}>
+                      {tag.text}
+                    </span>
+                  </div>
+
+                  <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6, flex: 1, marginBottom: 16 }}>
+                    {course.description || '暂无课程介绍'}
+                  </p>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, color: 'var(--text-dim)', borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
+                    <span>{course.meta || `${lessons} 课时`}</span>
+                    <span style={{ color: 'var(--cyan)', fontWeight: 600 }}>去学习 →</span>
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+
       <h2 style={{ fontSize: '2rem', fontFamily: 'Syne, sans-serif', fontWeight: 800, color: 'var(--text-primary)', marginBottom: 32 }}>
         TA 的作品
       </h2>
-      
+
       {items.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '80px 0', border: '1px dashed var(--border-subtle)', borderRadius: 20 }}>
           <p style={{ color: 'var(--text-secondary)' }}>该创作者暂无展示的作品。</p>

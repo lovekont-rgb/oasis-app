@@ -1,12 +1,21 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createCourse, updateCourse, deleteCourseAction } from './actions'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from '@/app/components/Toast'
 
-export default function CoursesClient({ initialCourses, groups }: { initialCourses: any[], groups: any[] }) {
+export default function CoursesClient({
+  initialCourses,
+  groups,
+  statsMap = {},
+}: {
+  initialCourses: any[]
+  groups: any[]
+  statsMap?: Record<number, any>
+}) {
   const formRef = useRef<HTMLFormElement>(null)
   const router = useRouter()
   const supabase = createClient()
@@ -336,10 +345,16 @@ export default function CoursesClient({ initialCourses, groups }: { initialCours
 
       {/* 右侧列表 */}
       <div className="ui-card">
-        <h3 style={{ fontSize: '1.2rem', marginBottom: '20px' }}>全部课程 ({initialCourses.length})</h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', gap: 12, flexWrap: 'wrap' }}>
+          <h3 style={{ fontSize: '1.2rem', margin: 0 }}>全部课程 ({initialCourses.length})</h3>
+          <Link href="/admin/course-stats" style={{ fontSize: 12, color: 'var(--cyan)', textDecoration: 'none', border: '1px solid var(--cyan)', padding: '4px 10px', borderRadius: 100 }}>
+            查看课程学习统计 →
+          </Link>
+        </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '800px', overflowY: 'auto' }}>
           {initialCourses.map((course) => {
             const st = statusTag(course)
+            const stat = statsMap[course.id]
             return (
               <div key={course.id} style={{ padding: '16px', background: 'var(--bg-void)', border: '1px solid var(--border-subtle)', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                 <div>
@@ -347,8 +362,16 @@ export default function CoursesClient({ initialCourses, groups }: { initialCours
                   <p style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 4 }}>
                     作者：{course.author_name} · 状态：<span style={{ color: st.color }}>{st.text}</span>
                   </p>
+                  {stat && (
+                    <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
+                      学习人数 <b style={{ color: 'var(--cyan)' }}>{stat.learner_count}</b> · 打卡 <b style={{ color: 'var(--cyan)' }}>{stat.checkin_count}</b> 次 · 完课 <b style={{ color: 'var(--green)' }}>{stat.completed_count}</b> 人
+                    </p>
+                  )}
                 </div>
-                <div style={{ display: 'flex', gap: '8px' }}>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <Link href={`/admin/course-stats/${course.id}`} style={{ background: 'transparent', border: '1px solid var(--green)', color: 'var(--green)', padding: '6px 12px', borderRadius: '6px', textDecoration: 'none', fontSize: '12px' }}>
+                    查看统计
+                  </Link>
                   <button onClick={() => handleEditClick(course)} style={{ background: 'transparent', border: '1px solid var(--cyan)', color: 'var(--cyan)', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px' }}>编辑</button>
                   <form action={deleteCourseAction}><input type="hidden" name="id" value={course.id} /><button type="submit" style={{ border: '1px solid #ff4444', color: '#ff4444', padding: '6px 12px', borderRadius: '6px', background: 'transparent', cursor: 'pointer' }}>删除</button></form>
                 </div>

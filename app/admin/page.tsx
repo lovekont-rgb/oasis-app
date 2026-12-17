@@ -15,6 +15,7 @@ export default async function AdminDashboard() {
     { count: pendingReplyCount },
     { count: pendingCourseCount },
     { count: pendingRevisionCount },
+    { count: checkinCount },
   ] = await Promise.all([
     supabase.from('courses').select('*', { count: 'exact', head: true }).eq('status', 'approved'),
     supabase.from('tools').select('*', { count: 'exact', head: true }),
@@ -24,6 +25,7 @@ export default async function AdminDashboard() {
     supabase.from('community_question_replies').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
     supabase.from('courses').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
     supabase.from('course_revisions').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+    supabase.from('learning_progress').select('*', { count: 'exact', head: true }),
   ])
 
   const pendingTotal =
@@ -55,6 +57,16 @@ export default async function AdminDashboard() {
           <h3 style={{ color: 'var(--text-secondary)', fontSize: '14px', marginBottom: '8px' }}>收录 AI 工具</h3>
           <p style={{ fontSize: '32px', fontWeight: 800, color: 'var(--cyan)' }}>{toolCount || 0}</p>
         </div>
+
+        <Link href="/admin/course-stats" style={{ textDecoration: 'none' }}>
+          <div className="ui-card" style={{ padding: '24px', cursor: 'pointer' }}>
+            <h3 style={{ color: 'var(--text-secondary)', fontSize: '14px', marginBottom: '8px' }}>课程学习统计</h3>
+            <p style={{ fontSize: '32px', fontWeight: 800, color: 'var(--cyan)' }}>{checkinCount || 0}</p>
+            <p style={{ fontSize: '12px', color: 'var(--text-dim)', marginTop: '8px' }}>
+              累计打卡次数 · 点击查看课程统计 →
+            </p>
+          </div>
+        </Link>
 
         <Link href="/admin/review" style={{ textDecoration: 'none' }}>
           <div className="ui-card" style={{ padding: '24px', cursor: 'pointer', borderColor: pendingTotal > 0 ? 'var(--warn)' : undefined }}>
