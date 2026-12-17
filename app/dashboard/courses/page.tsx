@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { computeAuthorCourseStats } from '@/lib/course-stats'
 import CoursesClient from './CoursesClient'
 
 export const instant = false
@@ -27,16 +28,18 @@ export default async function MyCoursesPage() {
     revisions = data || []
   }
 
+  const { statsMap } = await computeAuthorCourseStats(user.id)
+
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 32, gap: 12, flexWrap: 'wrap' }}>
         <div>
           <h1 style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)' }}>我的课程</h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: 14, marginTop: 8 }}>上传自制课程，审核通过后在前台展示。</p>
+          <p style={{ color: 'var(--text-secondary)', fontSize: 14, marginTop: 8 }}>上传自制课程，审核通过后在前台展示；已发布课程可查看学习统计。</p>
         </div>
         <a href="/dashboard/courses/new" style={{ padding: '10px 20px', borderRadius: 100, background: 'var(--cyan)', color: '#05070d', fontWeight: 700, textDecoration: 'none' }}>+ 新建课程</a>
       </div>
-      <CoursesClient initialCourses={courses || []} initialRevisions={revisions} />
+      <CoursesClient initialCourses={courses || []} initialRevisions={revisions} statsMap={statsMap} />
     </div>
   )
 }

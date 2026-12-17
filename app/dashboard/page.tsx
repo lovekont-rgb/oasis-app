@@ -3,30 +3,44 @@ import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import UnfollowButton from './UnfollowButton';
+import { computeAuthorCourseStats } from '@/lib/course-stats';
 
 export const instant = false;
 
 async function DashboardData({ userId, username }: { userId: string, username: string }) {
   const supabase = await createClient();
 
-  const { count: learningCount } = await supabase.from('learning_progress').select('*', { count: 'exact', head: true }).eq('user_id', userId);
-  const { count: portfolioCount } = await supabase.from('portfolios').select('*', { count: 'exact', head: true }).eq('user_id', userId);
-  const { data: portfolios } = await supabase.from('portfolios').select('likes_count, dislikes_count').eq('user_id', userId);
+  const [
+    { count: learningCount },
+    { count: portfolioCount },
+    { data: portfolios },
+    { count: collectCount },
+    { count: qaCount },
+    followingDataRes,
+    followersDataRes,
+    authorStats,
+  ] = await Promise.all([
+    supabase.from('learning_progress').select('*', { count: 'exact', head: true }).eq('user_id', userId),
+    supabase.from('portfolios').select('*', { count: 'exact', head: true }).eq('user_id', userId),
+    supabase.from('portfolios').select('likes_count, dislikes_count').eq('user_id', userId),
+    supabase.from('portfolio_interactions').select('*', { count: 'exact', head: true }).eq('user_id', userId).eq('type', 'collect'),
+    supabase.from('community_questions').select('*', { count: 'exact', head: true }).eq('user_id', userId),
+    supabase.from('follows').select('following_id').eq('follower_id', userId),
+    supabase.from('follows').select('follower_id').eq('following_id', userId),
+    computeAuthorCourseStats(userId),
+  ]);
+
   const likes = (portfolios || []).reduce((acc, p) => acc + (p.likes_count || 0), 0);
   const dislikes = (portfolios || []).reduce((acc, p) => acc + (p.dislikes_count || 0), 0);
-  const { count: collectCount } = await supabase.from('portfolio_interactions').select('*', { count: 'exact', head: true }).eq('user_id', userId).eq('type', 'collect');
-  const { count: qaCount } = await supabase.from('community_questions').select('*', { count: 'exact', head: true }).eq('user_id', userId);
 
-  const { data: followingData } = await supabase.from('follows').select('following_id').eq('follower_id', userId);
-  const followingIds = followingData?.map(f => f.following_id) || [];
+  const followingIds = followingDataRes.data?.map(f => f.following_id) || [];
   let followingProfiles: any[] = [];
   if (followingIds.length > 0) {
     const { data } = await supabase.from('profiles').select('id, username, avatar_url, bio').in('id', followingIds);
     followingProfiles = data || [];
   }
 
-  const { data: followersData } = await supabase.from('follows').select('follower_id').eq('following_id', userId);
-  const followerIds = followersData?.map(f => f.follower_id) || [];
+  const followerIds = followersDataRes.data?.map(f => f.follower_id) || [];
   let followerProfiles: any[] = [];
   if (followerIds.length > 0) {
     const { data } = await supabase.from('profiles').select('id, username, avatar_url, bio').in('id', followerIds);
@@ -36,6 +50,7 @@ async function DashboardData({ userId, username }: { userId: string, username: s
   const stats = [
     { label: '已学课时', value: learningCount || 0 },
     { label: '发布作品', value: portfolioCount || 0 },
+    { label: '我的课程总学习人数', value: authorStats.summary.total_learners },
     { label: '获赞 / 踩', value: `${likes} / ${dislikes}` },
     { label: '我的收藏', value: collectCount || 0 },
     { label: '我的提问', value: qaCount || 0 },
