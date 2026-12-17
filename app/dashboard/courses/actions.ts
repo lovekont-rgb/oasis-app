@@ -18,20 +18,55 @@ type CoursePayload = {
 }
 
 function cleanPayload(p: CoursePayload): CoursePayload | { error: string } {
-  if (!p.title?.trim()) return { error: '请填写课程标题' }
+  if (!p.title?.trim()) return { error: '请填写课程名称' }
   if (!p.group_id) return { error: '请选择所属大模块' }
-  if (!['public', 'logged_in'].includes(p.access_level)) return { error: '普通用户只能上传公开课或普通用户课' }
+  if (!p.description?.trim()) return { error: '请填写简短介绍' }
+  if (!['public', 'logged_in'].includes(p.access_level)) {
+    return { error: '普通用户只能上传公开课或普通用户课' }
+  }
+  if (!Array.isArray(p.chapters) || p.chapters.length === 0) {
+    return { error: '课程目录至少需要 1 个大章' }
+  }
+
+  for (let cIdx = 0; cIdx < p.chapters.length; cIdx++) {
+    const chap = p.chapters[cIdx]
+    if (!chap.chapterTitle?.trim()) return { error: `第 ${cIdx + 1} 章缺少大章标题` }
+    if (!Array.isArray(chap.lessons) || chap.lessons.length === 0) {
+      return { error: `第 ${cIdx + 1} 章至少需要 1 个课时` }
+    }
+    for (let lIdx = 0; lIdx < chap.lessons.length; lIdx++) {
+      const lesson = chap.lessons[lIdx]
+      const label = `第 ${cIdx + 1} 章第 ${lIdx + 1} 节`
+      if (!lesson.title?.trim()) return { error: `${label}缺少课时标题` }
+      if (lesson.type === 'video' || lesson.type === 'doc') {
+        if (!lesson.url?.trim()) return { error: `${label}「${lesson.title}」缺少上传文件` }
+      } else if (lesson.type === 'article') {
+        if (!lesson.content?.trim()) return { error: `${label}「${lesson.title}」缺少图文正文` }
+      } else {
+        return { error: `${label}课时类型无效` }
+      }
+    }
+  }
+
   return {
     ...p,
     title: p.title.trim(),
     icon: p.icon?.trim() || '📚',
     meta: p.meta?.trim() || '',
-    description: p.description?.trim() || '',
-    detailed_description: p.detailed_description?.trim() || '',
+    description: p.description.trim(),
+    detailed_description: p.detailed_description?.trim() || p.description.trim(),
     prereq: p.prereq?.trim() || '无',
     syllabus: Array.isArray(p.syllabus) ? p.syllabus : [],
     chips: Array.isArray(p.chips) ? p.chips : [],
-    chapters: Array.isArray(p.chapters) ? p.chapters : [],
+    chapters: p.chapters.map(ch => ({
+      chapterTitle: ch.chapterTitle.trim(),
+      lessons: (ch.lessons || []).map((l: any) => ({
+        title: l.title.trim(),
+        type: l.type,
+        url: l.url || '',
+        content: l.content || '',
+      })),
+    })),
   }
 }
 
@@ -69,7 +104,6 @@ export async function saveUserCourse(
     base.reject_reason = null
   }
 
-  // 新建课程
   if (!courseId) {
     const { data, error } = await supabase.from('courses').insert({
       ...base,
@@ -88,7 +122,6 @@ export async function saveUserCourse(
   const { data: course } = await supabase.from('courses').select('*').eq('id', courseId).eq('author_id', user.id).single()
   if (!course) return { success: false, error: '课程不存在或无权编辑' }
 
-  // 已发布课程：走修改版本
   if (course.status === 'approved') {
     let rev: any = null
     if (revisionId) {
@@ -165,6 +198,22 @@ export async function submitUserCourse(courseId: number, revisionId?: number) {
   if (!course) return { success: false, error: '课程不存在' }
   if (course.status === 'approved') return { success: false, error: '已发布课程请编辑修改版本后再提交' }
   if (course.status === 'pending') return { success: false, error: '已经在审核中' }
+
+  const cleaned = cleanPayload({
+    title: course.title || '',
+    icon: course.icon || '',
+    meta: course.meta || '',
+    description: course.description || '',
+    detailed_description: course.detailed_description || '',
+    prereq: course.prereq || '',
+    group_id: course.group_id || null,
+    access_level: course.access_level || 'public',
+    syllabus: course.syllabus || [],
+    chips: course.chips || [],
+    chapters: course.chapters || [],
+  })
+  if ('error' in cleaned) return { success: false, error: cleaned.error }
+
   const { error } = await supabase.from('courses').update({
     status: 'pending',
     submitted_at: new Date().toISOString(),
