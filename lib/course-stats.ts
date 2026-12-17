@@ -8,6 +8,7 @@ export type CourseStatItem = {
   access_level: string
   author_id: string | null
   author_name: string
+  author_type?: 'official' | 'user'
   group_id: number | null
   group_name: string
   total_lessons: number
@@ -24,12 +25,38 @@ export type CourseStatsSummary = {
   total_learners: number
   total_checkins: number
   total_completed: number
+  official_course_count?: number
+  user_course_count?: number
+  unpublished_course_count?: number
+  avg_completion_rate?: number
 }
 
 export type LessonStatItem = {
   title: string
   doneCount: number
   rate: number
+}
+
+export type SuperAdminUserCourseDetail = {
+  user_id: string
+  name: string
+  email: string
+  done_lessons: number
+  total_lessons: number
+  progress_rate: number
+  completed: boolean
+  first_learned_at: string | null
+  last_learned_at: string | null
+}
+
+export type SuperAdminLearnerOverview = {
+  user_id: string
+  name: string
+  email: string
+  learned_course_count: number
+  completed_course_count: number
+  total_checkins: number
+  last_learned_at: string | null
 }
 
 export function countLessons(chapters: any[]): number {
@@ -55,32 +82,13 @@ async function fetchAllRows(supabase: any, table: string, select: string) {
   return all
 }
 
-async function fetchProgressForCourses(supabase: any, courseIds: number[]) {
-  if (!courseIds.length) return []
-  const pageSize = 1000
-  let from = 0
-  const all: any[] = []
-  while (true) {
-    const { data, error } = await supabase
-      .from('learning_progress')
-      .select('id, user_id, course_id, lesson_title, created_at')
-      .in('course_id', courseIds)
-      .order('id', { ascending: true })
-      .range(from, from + pageSize - 1)
-    if (error || !data || data.length === 0) break
-    all.push(...data)
-    if (data.length < pageSize) break
-    from += pageSize
-  }
-  return all
-}
-
 function computeStatsFromProgress(course: any, records: any[]) {
   const cid = Number(course.id)
   const totalLessons = countLessons(course.chapters || [])
 
   const userLessons = new Map<string, Set<string>>()
   const lessonUserSets = new Map<string, Set<string>>()
+  const userTimes = new Map<string, { first: string | null; last: string | null }>()
   let lastLearnedAt: string | null = null
 
   for (const r of records) {
@@ -94,6 +102,12 @@ function computeStatsFromProgress(course: any, records: any[]) {
     if (r.created_at && (!lastLearnedAt || r.created_at > lastLearnedAt)) {
       lastLearnedAt = r.created_at
     }
+    const prevTime = userTimes.get(r.user_id) || { first: null, last: null }
+    const nextFirst =
+      r.created_at && (!prevTime.first || r.created_at < prevTime.first) ? r.created_at : prevTime.first
+    const nextLast =
+      r.created_at && (!prevTime.last || r.created_at > prevTime.last) ? r.created_at : prevTime.last
+    userTimes.set(r.user_id, { first: nextFirst, last: nextLast })
   }
 
   let completedCount = 0
@@ -131,10 +145,12 @@ function computeStatsFromProgress(course: any, records: any[]) {
     avg_progress: avgProgress,
     last_learned_at: lastLearnedAt,
     lessonStats,
+    userLessons,
+    userTimes,
   }
 }
 
-export async function computeCourseStats() {
+async function loadBase() {
   const supabase = await createClient()
 
   const [courses, groups, profiles, progress] = await Promise.all([
@@ -168,7 +184,17 @@ export async function computeCourseStats() {
     progressByCourse.get(cid)!.push(row)
   }
 
-  const stats: CourseStatItem[] = courses.map((course: any) => {
+  return { courses, groupMap, profileMap, progress, progressByCourse, allLearners }
+}
+
+export async function computeCourseStats() {
+  const { courses, groupMap, profileMap, progress, progressByCourse, allLearners } = await loadBase()
+
+  const stats: CourseStatItem[] = []
+  const statsMap: Record<number, CourseStatItem> = {}
+  const lessonStatsMap: Record<number, LessonStatItem[]> = {}
+
+  for (const course of courses) {
     const cid = Number(course.id)
     const records = progressByCourse.get(cid) || []
     const computed = computeStatsFromProgress(course, records)
@@ -178,7 +204,7 @@ export async function computeCourseStats() {
       ? authorProfile?.username || authorProfile?.email || '未知用户'
       : '官方'
 
-    return {
+    const item: CourseStatItem = {
       course_id: cid,
       title: course.title || '未命名课程',
       icon: course.icon || '📚',
@@ -186,6 +212,7 @@ export async function computeCourseStats() {
       access_level: course.access_level || 'public',
       author_id: course.author_id || null,
       author_name: authorName,
+      author_type: course.author_id ? 'user' : 'official',
       group_id: course.group_id || null,
       group_name: course.group_id ? groupMap.get(Number(course.group_id)) || '未分组' : '未分组',
       total_lessons: computed.total_lessons,
@@ -195,7 +222,11 @@ export async function computeCourseStats() {
       avg_progress: computed.avg_progress,
       last_learned_at: computed.last_learned_at,
     }
-  })
+
+    stats.push(item)
+    statsMap[cid] = item
+    lessonStatsMap[cid] = computed.lessonStats
+  }
 
   stats.sort((a, b) => {
     if (b.learner_count !== a.learner_count) return b.learner_count - a.learner_count
@@ -203,21 +234,159 @@ export async function computeCourseStats() {
     return b.course_id - a.course_id
   })
 
-  const statsMap: Record<number, CourseStatItem> = {}
-  for (const s of stats) statsMap[s.course_id] = s
-
   const summary: CourseStatsSummary = {
     approved_course_count: stats.filter((s) => s.status === 'approved').length,
     total_course_count: stats.length,
     total_learners: allLearners.size,
     total_checkins: progress.length,
     total_completed: stats.reduce((sum, s) => sum + s.completed_count, 0),
+    official_course_count: stats.filter((s) => !s.author_id).length,
+    user_course_count: stats.filter((s) => !!s.author_id).length,
+    unpublished_course_count: stats.filter((s) => s.status !== 'approved').length,
   }
 
-  return { stats, statsMap, summary }
+  return { stats, statsMap, summary, lessonStatsMap }
 }
 
-// ===== 普通作者自己的课程统计（只给汇总，不暴露学员名单） =====
+export async function computeSuperAdminCourseStats() {
+  const { courses, groupMap, profileMap, progress, progressByCourse, allLearners } = await loadBase()
+
+  const stats: CourseStatItem[] = []
+  const statsMap: Record<number, CourseStatItem> = {}
+  const lessonStatsMap: Record<number, LessonStatItem[]> = {}
+  const userDetailsByCourse: Record<number, SuperAdminUserCourseDetail[]> = {}
+
+  const learnerCourseMap = new Map<
+    string,
+    { learnedCourses: Set<number>; completedCourses: Set<number>; checkins: number; lastLearnedAt: string | null }
+  >()
+
+  for (const course of courses) {
+    const cid = Number(course.id)
+    const records = progressByCourse.get(cid) || []
+    const computed = computeStatsFromProgress(course, records)
+
+    const authorProfile = course.author_id ? profileMap.get(course.author_id) : null
+    const authorName = course.author_id
+      ? authorProfile?.username || authorProfile?.email || '未知用户'
+      : '官方'
+
+    const item: CourseStatItem = {
+      course_id: cid,
+      title: course.title || '未命名课程',
+      icon: course.icon || '📚',
+      status: course.status || 'approved',
+      access_level: course.access_level || 'public',
+      author_id: course.author_id || null,
+      author_name: authorName,
+      author_type: course.author_id ? 'user' : 'official',
+      group_id: course.group_id || null,
+      group_name: course.group_id ? groupMap.get(Number(course.group_id)) || '未分组' : '未分组',
+      total_lessons: computed.total_lessons,
+      learner_count: computed.learner_count,
+      checkin_count: computed.checkin_count,
+      completed_count: computed.completed_count,
+      avg_progress: computed.avg_progress,
+      last_learned_at: computed.last_learned_at,
+    }
+
+    stats.push(item)
+    statsMap[cid] = item
+    lessonStatsMap[cid] = computed.lessonStats
+
+    const details: SuperAdminUserCourseDetail[] = []
+    computed.userLessons.forEach((lessonSet, userId) => {
+      const p = profileMap.get(userId)
+      const done = lessonSet.size
+      const total = computed.total_lessons
+      const times = computed.userTimes.get(userId) || { first: null, last: null }
+      const completed = total > 0 && done >= total
+      details.push({
+        user_id: userId,
+        name: p?.username || p?.email || `用户_${userId.slice(0, 8)}`,
+        email: p?.email || '',
+        done_lessons: done,
+        total_lessons: total,
+        progress_rate: total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0,
+        completed,
+        first_learned_at: times.first,
+        last_learned_at: times.last,
+      })
+    })
+    details.sort((a, b) => b.done_lessons - a.done_lessons || b.progress_rate - a.progress_rate)
+    userDetailsByCourse[cid] = details
+
+    // 汇总学员总览
+    computed.userLessons.forEach((lessonSet, userId) => {
+      const prev = learnerCourseMap.get(userId) || {
+        learnedCourses: new Set<number>(),
+        completedCourses: new Set<number>(),
+        checkins: 0,
+        lastLearnedAt: null,
+      }
+      prev.learnedCourses.add(cid)
+      if (computed.total_lessons > 0 && lessonSet.size >= computed.total_lessons) {
+        prev.completedCourses.add(cid)
+      }
+      const userRecords = records.filter((r: any) => r.user_id === userId)
+      prev.checkins += userRecords.length
+      const times = computed.userTimes.get(userId)
+      if (times?.last && (!prev.lastLearnedAt || times.last > prev.lastLearnedAt)) {
+        prev.lastLearnedAt = times.last
+      }
+      learnerCourseMap.set(userId, prev)
+    })
+  }
+
+  stats.sort((a, b) => {
+    if (b.learner_count !== a.learner_count) return b.learner_count - a.learner_count
+    if (b.checkin_count !== a.checkin_count) return b.checkin_count - a.checkin_count
+    return b.course_id - a.course_id
+  })
+
+  const learnerOverview: SuperAdminLearnerOverview[] = []
+  learnerCourseMap.forEach((info, userId) => {
+    const p = profileMap.get(userId)
+    learnerOverview.push({
+      user_id: userId,
+      name: p?.username || p?.email || `用户_${userId.slice(0, 8)}`,
+      email: p?.email || '',
+      learned_course_count: info.learnedCourses.size,
+      completed_course_count: info.completedCourses.size,
+      total_checkins: info.checkins,
+      last_learned_at: info.lastLearnedAt,
+    })
+  })
+  learnerOverview.sort((a, b) => b.completed_course_count - a.completed_course_count || b.total_checkins - a.total_checkins)
+
+  const totalLearnerLessonPairs = stats.reduce((sum, s) => sum + s.learner_count, 0)
+  const totalCompleted = stats.reduce((sum, s) => sum + s.completed_count, 0)
+  const avgCompletionRate =
+    totalLearnerLessonPairs > 0 ? Math.round((totalCompleted / totalLearnerLessonPairs) * 100) : 0
+
+  const summary: CourseStatsSummary = {
+    approved_course_count: stats.filter((s) => s.status === 'approved').length,
+    total_course_count: stats.length,
+    total_learners: allLearners.size,
+    total_checkins: progress.length,
+    total_completed: totalCompleted,
+    official_course_count: stats.filter((s) => !s.author_id).length,
+    user_course_count: stats.filter((s) => !!s.author_id).length,
+    unpublished_course_count: stats.filter((s) => s.status !== 'approved').length,
+    avg_completion_rate: avgCompletionRate,
+  }
+
+  return {
+    stats,
+    statsMap,
+    summary,
+    lessonStatsMap,
+    userDetailsByCourse,
+    learnerOverview,
+  }
+}
+
+// ===== 普通作者自己的课程统计 =====
 export async function computeAuthorCourseStats(authorId: string) {
   const supabase = await createClient()
 
@@ -242,9 +411,12 @@ export async function computeAuthorCourseStats(authorId: string) {
   }
 
   const courseIds = courseList.map((c: any) => Number(c.id))
-  const progress = await fetchProgressForCourses(supabase, courseIds)
+  const progress = await fetchAllRows(
+    supabase,
+    'learning_progress',
+    'id, user_id, course_id, lesson_title, created_at'
+  ).then((rows: any[]) => rows.filter((r) => courseIds.includes(Number(r.course_id))))
 
-  // 分组名称
   const groupIds = Array.from(new Set(courseList.map((c: any) => c.group_id).filter(Boolean)))
   const groupMap = new Map<number, string>()
   if (groupIds.length > 0) {
@@ -272,7 +444,6 @@ export async function computeAuthorCourseStats(authorId: string) {
     const cid = Number(course.id)
     const records = progressByCourse.get(cid) || []
     const computed = computeStatsFromProgress(course, records)
-
     lessonStatsMap[cid] = computed.lessonStats
     totalCompleted += computed.completed_count
 
@@ -284,6 +455,7 @@ export async function computeAuthorCourseStats(authorId: string) {
       access_level: course.access_level || 'public',
       author_id: course.author_id || null,
       author_name: '我',
+      author_type: 'user',
       group_id: course.group_id || null,
       group_name: course.group_id ? groupMap.get(Number(course.group_id)) || '未分组' : '未分组',
       total_lessons: computed.total_lessons,

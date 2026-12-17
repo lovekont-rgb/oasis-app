@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { requireAdmin } from '@/lib/auth/require-admin'
-import { computeCourseStats } from '@/lib/course-stats'
+import { computeCourseStats, computeSuperAdminCourseStats } from '@/lib/course-stats'
 import CourseStatsClient from './CourseStatsClient'
 
 export const instant = false
@@ -9,8 +9,11 @@ export default async function AdminCourseStatsPage() {
   const admin = await requireAdmin()
   if (!admin.ok) redirect('/login')
 
-  const isSuperAdmin = admin.email === 'sj2282@sina.com'
-  const { stats, summary } = await computeCourseStats()
+  const isSuperAdmin = admin.isOwner || admin.email === 'sj2282@sina.com'
+
+  const data: any = isSuperAdmin
+    ? await computeSuperAdminCourseStats()
+    : await computeCourseStats()
 
   return (
     <div>
@@ -21,12 +24,19 @@ export default async function AdminCourseStatsPage() {
         查看所有已发布课程的学习人数、打卡次数、完课人数和最近学习时间。
         {isSuperAdmin && (
           <span style={{ color: '#ffd700', marginLeft: 8, fontWeight: 600 }}>
-            当前为超级管理员视角，已开启全部课程详细统计入口。
+            当前为超级管理员视角：已开启全站多维筛选、学员总览、明细导出。
           </span>
         )}
       </p>
 
-      <CourseStatsClient stats={stats} summary={summary} isSuperAdmin={isSuperAdmin} />
+      <CourseStatsClient
+        stats={data.stats || []}
+        summary={data.summary}
+        lessonStatsMap={data.lessonStatsMap || {}}
+        userDetailsByCourse={isSuperAdmin ? data.userDetailsByCourse || {} : {}}
+        learnerOverview={isSuperAdmin ? data.learnerOverview || [] : []}
+        isSuperAdmin={isSuperAdmin}
+      />
     </div>
   )
 }
