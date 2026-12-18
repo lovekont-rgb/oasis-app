@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server'
+import { connection } from 'next/server'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 
-export const dynamic = 'force-dynamic'
-
 export async function GET(request: Request) {
+  // 确保这个接口只在运行时执行，不在构建时运行
+  await connection()
+
   const secret = process.env.CRON_SECRET
   if (secret) {
     const auth = request.headers.get('authorization')
