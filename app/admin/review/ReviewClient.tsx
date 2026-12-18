@@ -130,7 +130,11 @@ export default function ReviewClient({
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
                   <div>
                     <h3 style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 8, color: 'var(--text-primary)' }}>{item.title}</h3>
-                    <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8 }}>作者：{item.author_name} | 分类：{item.category}</p>
+                    <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8 }}>
+                      作者：{item.author_name} | 分类：{item.category}
+                      {item.project_id ? ` | 关联项目实战 #${item.project_id}（通过计1次）` : ''}
+                      {item.is_public === false ? ' | 🔒 仅实战记录不公开' : ' | 公开展示'}
+                    </p>
                     <p style={{ fontSize: 13, color: 'var(--text-dim)', whiteSpace: 'pre-wrap', maxWidth: 600 }}>{item.content}</p>
                   </div>
                   <div style={{ display: 'flex', gap: 12 }}>

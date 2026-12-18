@@ -3,23 +3,35 @@ import PortfolioClient from './PortfolioClient'
 
 export const instant = false
 
-export default async function MyPortfolioPage() {
+export default async function MyPortfolioPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ projectId?: string }>
+}) {
+  const sp = await searchParams
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  
+
   if (!user) return null
 
-  // 只查询当前登录用户的 user_id 对应的作品
-  const { data: works } = await supabase
-    .from('portfolios')
-    .select('*')
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: false })
+  const [{ data: works }, { data: projects }] = await Promise.all([
+    supabase
+      .from('portfolios')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('project_items')
+      .select('id, title, tag')
+      .order('sort_order', { ascending: true }),
+  ])
 
   return (
-    <PortfolioClient 
-      initialData={works || []} 
-      userEmail={user.email || 'user'} 
+    <PortfolioClient
+      initialData={works || []}
+      userEmail={user.email || 'user'}
+      initialProjects={projects || []}
+      initialProjectId={sp.projectId || ''}
     />
   )
 }

@@ -5,7 +5,6 @@ import { Metadata } from 'next'
 
 export const instant = false
 
-// 【SEO新增】
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const resolvedParams = await params
   const supabase = await createClient()
@@ -21,9 +20,25 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const resolvedParams = await params
   const projectId = resolvedParams.id
   const supabase = await createClient()
+
   const { data: project } = await supabase.from('project_items').select('*').eq('id', projectId).single()
   if (!project) notFound()
+
   const { data: details } = await supabase.from('project_details').select('*').eq('project_id', projectId).single()
+
+  const { data: { user } } = await supabase.auth.getUser()
+  let myParticipation: any = null
+  if (user) {
+    const { data } = await supabase
+      .from('portfolios')
+      .select('id, status, title, reject_reason')
+      .eq('user_id', user.id)
+      .eq('project_id', Number(projectId))
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    myParticipation = data
+  }
 
   return (
     <main className="page-container">
@@ -31,7 +46,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         <Link href="/projects" style={{ color: 'var(--cyan)' }}>项目实战</Link> / {project.title}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '40px', alignItems: 'start' }}>
+      <div className="responsive-grid">
         <div>
           <div className="ui-badge"><span className="ui-badge-dot"></span>{project.tag}</div>
           <h1 className="ui-title" style={{ fontSize: '3rem' }}>{project.title}</h1>
@@ -59,7 +74,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           </div>
         </div>
 
-        <div style={{ position: 'sticky', top: '100px' }}>
+        <div className="sticky-sidebar">
           <div className="ui-card" style={{ marginBottom: '24px' }}>
             <div style={{ marginBottom: '24px' }}>
               <span style={{ fontSize: '13px', color: 'var(--text-dim)', display: 'block', marginBottom: '8px' }}>参考报价</span>
@@ -82,7 +97,31 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               </ul>
             </div>
           </div>
-          <button style={{ width: '100%', padding: '16px', borderRadius: '100px', background: 'linear-gradient(120deg, var(--cyan), #4ae0ff)', color: '#05070d', fontWeight: 800, fontSize: '16px', border: 'none', cursor: 'pointer', boxShadow: '0 0 30px rgba(0,212,255,0.3)' }}>申请承接该项目</button>
+
+          {myParticipation ? (
+            <div className="ui-card" style={{ marginBottom: '16px' }}>
+              <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>你已提交过实战作品</div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: myParticipation.status === 'approved' ? 'var(--green)' : myParticipation.status === 'rejected' ? '#ff4444' : 'var(--warn)' }}>
+                {myParticipation.status === 'approved' ? '✓ 审核通过（已计入实战次数）' : myParticipation.status === 'rejected' ? '✕ 已驳回' : '⏳ 审核中'}
+              </div>
+              {myParticipation.status === 'rejected' && myParticipation.reject_reason && (
+                <div style={{ fontSize: 12, color: '#ff4444', marginTop: 6 }}>{myParticipation.reject_reason}</div>
+              )}
+              <Link href="/dashboard/portfolio" style={{ display: 'block', marginTop: 12, fontSize: 12, color: 'var(--cyan)', textDecoration: 'none' }}>
+                去「我的作品」查看/修改 →
+              </Link>
+            </div>
+          ) : null}
+
+          <Link
+            href={`/dashboard/portfolio?projectId=${project.id}`}
+            style={{ display: 'block', textAlign: 'center', textDecoration: 'none', width: '100%', padding: '16px', borderRadius: '100px', background: 'linear-gradient(120deg, var(--cyan), #4ae0ff)', color: '#05070d', fontWeight: 800, fontSize: '16px', boxShadow: '0 0 30px rgba(0,212,255,0.3)' }}
+          >
+            提交实战作品（参加项目实战）
+          </Link>
+          <p style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 10, lineHeight: 1.6 }}>
+            提交作品并关联本项目，管理员审核通过后计为参加项目实战 1 次；可选择仅作为实战记录不公开。
+          </p>
         </div>
       </div>
     </main>

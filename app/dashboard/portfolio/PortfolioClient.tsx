@@ -8,7 +8,17 @@ import { createClient } from '@/lib/supabase/client'
 import { deleteMyPortfolio, createMyPortfolio, updateMyPortfolio } from './actions'
 import { toast } from '@/app/components/Toast'
 
-export default function PortfolioClient({ initialData, userEmail }: { initialData: any[], userEmail: string }) {
+export default function PortfolioClient({
+  initialData,
+  userEmail,
+  initialProjects = [],
+  initialProjectId = '',
+}: {
+  initialData: any[]
+  userEmail: string
+  initialProjects?: any[]
+  initialProjectId?: string
+}) {
   const router = useRouter()
   const supabase = createClient()
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -19,10 +29,38 @@ export default function PortfolioClient({ initialData, userEmail }: { initialDat
   const [content, setContent] = useState('')
   const [fileUrl, setFileUrl] = useState('')
   const [fileType, setFileType] = useState('')
+  const [projectId, setProjectId] = useState('')
+  const [isPublic, setIsPublic] = useState(true)
 
-  const openNewModal = () => { setEditingId(null); setTitle(''); setCategory('作品集'); setContent(''); setFileUrl(''); setFileType(''); setIsModalOpen(true) }
-  const openEditModal = (item: any) => { setEditingId(item.id); setTitle(item.title); setCategory(item.category); setContent(item.content || ''); setFileUrl(item.file_url || ''); setFileType(item.file_type || ''); setIsModalOpen(true) }
-  
+  const projectMap: Record<string, string> = {}
+  for (const p of initialProjects || []) {
+    projectMap[String(p.id)] = p.title
+  }
+
+  const openNewModal = () => {
+    setEditingId(null)
+    setTitle('')
+    setCategory('作品集')
+    setContent('')
+    setFileUrl('')
+    setFileType('')
+    setProjectId(initialProjectId || '')
+    setIsPublic(true)
+    setIsModalOpen(true)
+  }
+
+  const openEditModal = (item: any) => {
+    setEditingId(item.id)
+    setTitle(item.title)
+    setCategory(item.category)
+    setContent(item.content || '')
+    setFileUrl(item.file_url || '')
+    setFileType(item.file_type || '')
+    setProjectId(item.project_id ? String(item.project_id) : '')
+    setIsPublic(item.is_public !== false)
+    setIsModalOpen(true)
+  }
+
   const handleDelete = async (id: number) => {
     if (!window.confirm('确定要下架并删除这个作品吗？')) return
     const res = await deleteMyPortfolio(id)
@@ -43,7 +81,8 @@ export default function PortfolioClient({ initialData, userEmail }: { initialDat
     const { error } = await supabase.storage.from('portfolio-files').upload(fileName, file)
     if (!error) {
       const { data } = supabase.storage.from('portfolio-files').getPublicUrl(fileName)
-      setFileUrl(data.publicUrl); setFileType(file.type.includes('pdf') ? 'pdf' : 'video')
+      setFileUrl(data.publicUrl)
+      setFileType(file.type.includes('pdf') ? 'pdf' : 'video')
       toast.success('文件上传成功')
     } else {
       toast.error('文件上传失败：' + error.message)
@@ -55,23 +94,33 @@ export default function PortfolioClient({ initialData, userEmail }: { initialDat
     e.preventDefault()
     if (!fileUrl) return toast.warning('请先上传文件')
     setLoading(true)
-    const payload = { title, category, content, file_url: fileUrl, file_type: fileType, cover_url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=800&auto=format&fit=crop' }
-    const res = editingId ? await updateMyPortfolio(editingId, payload) : await createMyPortfolio({ ...payload, author_name: userEmail.split('@')[0] })
+    const payload = {
+      title,
+      category,
+      content,
+      file_url: fileUrl,
+      file_type: fileType,
+      project_id: projectId ? Number(projectId) : null,
+      is_public: isPublic,
+      cover_url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=800&auto=format&fit=crop',
+    }
+    const res = editingId
+      ? await updateMyPortfolio(editingId, payload)
+      : await createMyPortfolio({ ...payload, author_name: userEmail.split('@')[0] })
     setLoading(false)
-    
-    if (res.success) { 
+
+    if (res.success) {
       setIsModalOpen(false)
       toast.success(editingId ? '作品更新成功' : '作品提交成功')
-      router.refresh() 
+      router.refresh()
     } else {
-      // 👇 修复点：加上 || 兜底，防止 undefined
       toast.error(res.error || '操作失败，请重试')
     }
   }
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '32px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '32px', gap: 12, flexWrap: 'wrap' }}>
         <div>
           <h1 className="ui-title" style={{ fontSize: '2rem', marginBottom: '8px' }}>我的作品</h1>
           <p style={{ color: 'var(--text-secondary)' }}>管理你发布的实战项目与创意作品。</p>
@@ -85,7 +134,6 @@ export default function PortfolioClient({ initialData, userEmail }: { initialDat
             <div style={{ position: 'relative' }}>
               <Link href={`/portfolio/${item.id}`} style={{ textDecoration: 'none', display: 'flex', flexDirection: 'column', flex: 1 }}>
                 <div style={{ position: 'relative', width: '100%', aspectRatio: '16/9', overflow: 'hidden' }}>
-                  {/* 👇 修复点：加上 || 兜底 */}
                   <Image src={item.cover_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'} alt={item.title || '作品封面'} fill style={{ objectFit: 'cover' }} />
                 </div>
                 <div style={{ padding: '16px 20px', flex: 1 }}>
@@ -95,7 +143,17 @@ export default function PortfolioClient({ initialData, userEmail }: { initialDat
                       {item.status === 'approved' ? '已发布' : item.status === 'rejected' ? '已驳回' : '审核中'}
                     </span>
                   </div>
-                  <span style={{ fontSize: '12px', color: 'var(--cyan)' }}>{item.category}</span>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', fontSize: 12 }}>
+                    <span style={{ color: 'var(--cyan)' }}>{item.category}</span>
+                    {item.project_id && (
+                      <span style={{ color: 'var(--text-secondary)' }}>
+                        🎯 {projectMap[String(item.project_id)] || `项目实战 #${item.project_id}`}
+                      </span>
+                    )}
+                    {item.is_public === false && (
+                      <span style={{ color: 'var(--warn)' }}>🔒 仅实战记录不公开</span>
+                    )}
+                  </div>
                   {item.status === 'rejected' && item.reject_reason && (
                     <p style={{ fontSize: '11px', color: '#ff4444', marginTop: '8px', padding: '8px', background: 'rgba(255,68,68,0.05)', borderRadius: '4px' }}>驳回理由：{item.reject_reason}</p>
                   )}
@@ -119,15 +177,40 @@ export default function PortfolioClient({ initialData, userEmail }: { initialDat
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <input type="text" value={title} onChange={e => setTitle(e.target.value)} required placeholder="作品标题" style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-void)', color: 'white' }} />
               <select value={category} onChange={e => setCategory(e.target.value)} style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-void)', color: 'white' }}>
-                <option value="作品集">作品集</option><option value="优秀作品">优秀作品</option><option value="兼职接单">兼职接单</option>
+                <option value="作品集">作品集</option>
+                <option value="优秀作品">优秀作品</option>
+                <option value="兼职接单">兼职接单</option>
               </select>
+
+              <div>
+                <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', color: 'var(--text-secondary)' }}>
+                  关联项目实战（选填）
+                </label>
+                <select value={projectId} onChange={e => setProjectId(e.target.value)} style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-void)', color: 'white' }}>
+                  <option value="">-- 不关联项目实战（普通作品） --</option>
+                  {initialProjects.map((p: any) => (
+                    <option key={p.id} value={p.id}>{p.title}</option>
+                  ))}
+                </select>
+                <p style={{ fontSize: '11px', color: 'var(--text-dim)', marginTop: 4 }}>
+                  关联项目实战后，管理员审核通过会算作“参加项目实战 1 次”（同一项目只计 1 次）。
+                </p>
+              </div>
+
               <textarea value={content} onChange={e => setContent(e.target.value)} required rows={3} placeholder="创作说明..." style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-void)', color: 'white', resize: 'vertical' }} />
+
               <div style={{ border: '1px dashed var(--cyan)', padding: '20px', borderRadius: '8px', background: 'rgba(0,212,255,0.05)' }}>
                 <label style={{ display: 'block', marginBottom: '8px', color: 'var(--cyan)', fontWeight: 'bold', fontSize: '14px' }}>上传源文件</label>
                 <input type="file" accept=".pdf,video/mp4" onChange={handleFileUpload} style={{ fontSize: '14px', color: 'var(--text-secondary)' }} />
                 {loading && <span style={{ marginLeft: '12px', color: 'var(--warn)' }}>正在处理...</span>}
                 {fileUrl && !loading && <span style={{ marginLeft: '12px', color: 'var(--green)' }}>✓ 文件已就绪</span>}
               </div>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '13px', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                <input type="checkbox" checked={!isPublic} onChange={e => setIsPublic(!e.target.checked)} />
+                仅作为实战记录不公开（不在作品广场展示）
+              </label>
+
               <button type="submit" disabled={loading} style={{ padding: '14px', background: 'var(--cyan)', color: '#05070d', borderRadius: '8px', fontWeight: 'bold', fontSize: '16px', border: 'none', cursor: 'pointer', marginTop: '8px' }}>确认提交</button>
             </form>
           </div>

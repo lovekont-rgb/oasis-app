@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/advanced-unlocks",
+      "schedule": "0 2 * * *"
+    }
+  ]
+}

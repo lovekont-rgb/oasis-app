@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache'
 export async function createMyPortfolio(data: any) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  
+
   if (!user) return { success: false, error: '未登录' }
 
   const { data: profile } = await supabase.from('profiles').select('is_muted').eq('id', user.id).single()
@@ -15,9 +15,11 @@ export async function createMyPortfolio(data: any) {
   const { error } = await supabase.from('portfolios').insert({
     ...data,
     user_id: user.id,
-    status: 'pending'
+    status: 'pending',
+    approved_at: null,
+    is_public: data.is_public !== false,
   })
-  
+
   if (error) return { success: false, error: error.message }
 
   try {
@@ -25,9 +27,7 @@ export async function createMyPortfolio(data: any) {
       p_type: 'pending_portfolio',
       p_content: `作品：${data?.title || '未命名'}`,
     })
-  } catch {
-    // 通知失败不影响提交
-  }
+  } catch {}
 
   revalidatePath('/dashboard/portfolio')
   revalidatePath('/portfolio')
@@ -41,9 +41,16 @@ export async function updateMyPortfolio(id: number, data: any) {
   if (!user) return { success: false, error: '未登录' }
 
   const { error } = await supabase.from('portfolios')
-    .update({ ...data, status: 'pending', reject_reason: null })
-    .eq('id', id).eq('user_id', user.id)
-  
+    .update({
+      ...data,
+      status: 'pending',
+      reject_reason: null,
+      approved_at: null,
+      is_public: data.is_public !== false,
+    })
+    .eq('id', id)
+    .eq('user_id', user.id)
+
   if (error) return { success: false, error: error.message }
 
   try {
@@ -51,9 +58,7 @@ export async function updateMyPortfolio(id: number, data: any) {
       p_type: 'pending_portfolio',
       p_content: `作品（修改）：${data?.title || '未命名'}`,
     })
-  } catch {
-    // 通知失败不影响提交
-  }
+  } catch {}
 
   revalidatePath('/dashboard/portfolio')
   revalidatePath(`/portfolio/${id}`)
@@ -68,6 +73,7 @@ export async function deleteMyPortfolio(id: number) {
   if (!user) return { success: false, error: '未登录' }
   const { error } = await supabase.from('portfolios').delete().eq('id', id).eq('user_id', user.id)
   if (error) return { success: false, error: error.message }
-  revalidatePath('/dashboard/portfolio'); revalidatePath('/portfolio')
+  revalidatePath('/dashboard/portfolio')
+  revalidatePath('/portfolio')
   return { success: true }
 }
