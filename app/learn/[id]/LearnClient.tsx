@@ -32,32 +32,26 @@ function renderRichText(raw: string) {
   if (!raw) return ''
 
   let text = raw
-  // 清理危险脚本
   text = text.replace(/<script[\s\S]*?<\/script>/gi, '')
   text = text.replace(/<style[\s\S]*?<\/style>/gi, '')
   text = text.replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
   text = text.replace(/javascript:/gi, '')
 
-  // Markdown 图片 ![alt](url)
   text = text.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_: string, alt: string, url: string) => {
     return `<img src="${url}" alt="${alt}" style="max-width:100%;height:auto;border-radius:12px;margin:16px 0;display:block;border:1px solid rgba(0,212,255,0.2);" />`
   })
 
-  // Markdown 链接 [text](url)
   text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_: string, label: string, url: string) => {
     return `<a href="${url}" target="_blank" rel="noreferrer" style="color:var(--cyan);text-decoration:underline;">${label}</a>`
   })
 
-  // 标题
   text = text.replace(/^###\s+(.+)$/gm, '<h3 style="font-size:18px;font-weight:700;color:var(--text-primary);margin:24px 0 12px;">$1</h3>')
   text = text.replace(/^##\s+(.+)$/gm, '<h2 style="font-size:22px;font-weight:800;color:var(--text-primary);margin:28px 0 14px;">$1</h2>')
   text = text.replace(/^#\s+(.+)$/gm, '<h1 style="font-size:26px;font-weight:800;color:var(--text-primary);margin:32px 0 16px;">$1</h1>')
 
-  // 粗体、代码
   text = text.replace(/\*\*([^*]+)\*\*/g, '<strong style="color:var(--text-primary);">$1</strong>')
   text = text.replace(/`([^`]+)`/g, '<code style="background:rgba(0,212,255,0.1);color:var(--cyan);padding:2px 6px;border-radius:4px;font-size:13px;">$1</code>')
 
-  // 按空行分段
   const blocks = text
     .split(/\n{2,}/)
     .map(block => {
@@ -108,7 +102,10 @@ export default function LearnClient({
         .select('lesson_title')
         .eq('user_id', userId)
         .eq('course_id', Number(courseId))
-      if (data) setCompletedLessons(data.map((d: any) => d.lesson_title))
+      if (data) {
+        const unique = Array.from(new Set(data.map((d: any) => d.lesson_title).filter(Boolean)))
+        setCompletedLessons(unique)
+      }
     }
     fetchProgress()
   }, [courseId, userId])
@@ -118,7 +115,7 @@ export default function LearnClient({
   }, [currentLesson?.url, currentLesson?.type])
 
   const totalLessons = course.chapters?.reduce((acc: number, chap: any) => acc + (chap.lessons?.length || 0), 0) || 0
-  const progressPercent = totalLessons === 0 ? 0 : Math.round((completedLessons.length / totalLessons) * 100)
+  const progressPercent = totalLessons === 0 ? 0 : Math.min(100, Math.round((completedLessons.length / totalLessons) * 100))
 
   const toggleChapter = (index: number) => {
     setOpenChapters(prev => prev.includes(index) ? prev.filter(i => i !== index) : [...prev, index])
@@ -129,7 +126,7 @@ export default function LearnClient({
     setIsSaving(true)
     const res = await markLessonComplete(Number(courseId), currentLesson.title)
     if (res.success) {
-      setCompletedLessons([...completedLessons, currentLesson.title])
+      setCompletedLessons(prev => prev.includes(currentLesson.title) ? prev : [...prev, currentLesson.title])
       toast.success('已标记完成学习')
     } else {
       toast.error(res.error || '保存失败')
@@ -159,7 +156,6 @@ export default function LearnClient({
 
   return (
     <div style={{ display: 'flex', height: 'calc(100vh - 120px)', background: '#05070d', marginTop: '-20px', position: 'relative' }}>
-
       {isSidebarOpen && (
         <div
           onClick={() => setIsSidebarOpen(false)}
@@ -222,7 +218,6 @@ export default function LearnClient({
       </aside>
 
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-        {/* 红框学习区域 */}
         <div style={{ flex: 1, background: '#000', position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
           {currentLesson ? (
             currentLesson.type === 'video' ? (
@@ -291,7 +286,6 @@ export default function LearnClient({
                 </div>
               )
             ) : (
-              // article 图文混排
               <div style={{ flex: 1, overflowY: 'auto', background: '#080b14' }}>
                 <div style={{ width: '100%', maxWidth: '860px', margin: '0 auto', padding: '40px 24px', color: 'white', minHeight: '100%' }}>
                   <h2 style={{ fontSize: '24px', fontWeight: 'bold', marginBottom: '24px' }}>{currentLesson.title}</h2>
@@ -307,7 +301,6 @@ export default function LearnClient({
           )}
         </div>
 
-        {/* 底部控制栏 */}
         <div style={{ padding: '20px', borderTop: '1px solid var(--border-subtle)', background: '#080b14', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
             <button
