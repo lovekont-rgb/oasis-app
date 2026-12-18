@@ -10,12 +10,21 @@ export type AdvancedAccessResult = {
 }
 
 export async function getAdvancedAccess(userId?: string | null): Promise<AdvancedAccessResult> {
-  if (!userId) return { status: 'locked', allowed: false, message: '请先登录' }
+  if (!userId) {
+    return { status: 'locked', allowed: false, message: '请先登录后查看进阶课权限' }
+  }
 
   const supabase = await createClient()
   const { data, error } = await supabase.rpc('sync_advanced_unlock', { p_user_id: userId })
+
   if (error || !data) {
-    return { status: 'locked', allowed: false, message: error?.message || '权限检查失败' }
+    console.error('sync_advanced_unlock 失败:', error)
+    return {
+      status: 'locked',
+      allowed: false,
+      message: '进阶课权限检查失败，请稍后刷新重试',
+    }
   }
+
   return data as AdvancedAccessResult
 }
