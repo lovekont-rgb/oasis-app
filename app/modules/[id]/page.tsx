@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import { Metadata } from 'next'
+import { getAdvancedAccess } from '@/lib/advanced-access'
 
 export const instant = false
 
@@ -23,11 +24,16 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function CourseDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = await params
   const courseId = resolvedParams.id
-
   const supabase = await createClient()
-  const { data: course } = await supabase.from('courses').select('*').eq('id', courseId).single()
 
-  // 只允许审核通过的课程在前台展示
+  const { data: { user } } = await supabase.auth.getUser()
+  let isAdmin = false
+  if (user) {
+    const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
+    isAdmin = profile?.role === 'admin' || user.email === 'sj2282@sina.com'
+  }
+
+  const { data: course } = await supabase.from('courses').select('*').eq('id', courseId).single()
   if (!course || course.status !== 'approved') notFound()
 
   let groupName = '全部课程'
@@ -38,6 +44,29 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
       groupName = group.name
       groupId = course.group_id
     }
+  }
+
+  let canAccess = true
+  let lockMessage = ''
+  let advancedAccess: any = null
+
+  if (course.access_level === 'private') {
+    canAccess = isAdmin
+    if (!canAccess) lockMessage = '这是内部课程，仅管理员可以学习。'
+  } else if (course.access_level === 'advanced') {
+    if (isAdmin) {
+      canAccess = true
+    } else if (!user) {
+      canAccess = false
+      lockMessage = '请先登录并满足解锁条件后再学习进阶课。'
+    } else {
+      advancedAccess = await getAdvancedAccess(user.id)
+      canAccess = !!advancedAccess.allowed
+      lockMessage = advancedAccess.message || '尚未解锁进阶课。'
+    }
+  } else if (course.access_level === 'logged_in' && !user) {
+    canAccess = false
+    lockMessage = '请先登录后学习本课程。'
   }
 
   const chapters = course.chapters || []
@@ -71,6 +100,33 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
             {course.description}
           </p>
 
+          {!canAccess && (
+            <div className="ui-card" style={{ marginBottom: 28, borderColor: 'rgba(255,180,60,0.45)', background: 'rgba(255,180,60,0.06)' }}>
+              <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--warn)', marginBottom: 8 }}>
+                {course.access_level === 'private' ? '🔒 内部课程' : '🔒 进阶课暂未解锁'}
+              </div>
+              <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 12 }}>{lockMessage}</p>
+              {course.access_level === 'advanced' && (
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  <Link href="/dashboard/advanced" style={{ padding: '8px 16px', borderRadius: 100, background: 'var(--cyan)', color: '#05070d', fontWeight: 700, textDecoration: 'none', fontSize: 13 }}>
+                    查看解锁条件与进度 →
+                  </Link>
+                  {!user && (
+                    <Link href="/login" style={{ padding: '8px 16px', borderRadius: 100, border: '1px solid var(--cyan)', color: 'var(--cyan)', textDecoration: 'none', fontSize: 13 }}>
+                      去登录
+                    </Link>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {canAccess && course.access_level === 'advanced' && advancedAccess?.expires_at && (
+            <div style={{ marginBottom: 24, fontSize: 12, color: 'var(--green)' }}>
+              ✓ 进阶课权限有效期至：{new Date(advancedAccess.expires_at).toLocaleString('zh-CN')}
+            </div>
+          )}
+
           <div className="ui-card" style={{ marginBottom: '32px' }}>
             <h3 style={{ fontSize: '1.4rem', fontWeight: 700, marginBottom: '16px', color: 'var(--text-primary)' }}>课程详细介绍</h3>
             <p style={{ color: 'var(--text-secondary)', lineHeight: 1.8, fontSize: '15px' }}>
@@ -97,14 +153,23 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
                             {lesson.type === 'video' ? '▶' : lesson.type === 'doc' ? '📄' : '📝'}
                           </span>
                           <span style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>{lesson.title}</span>
+                          {Number(lesson.duration_minutes) > 0 && (
+                            <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>{lesson.duration_minutes} 分钟</span>
+                          )}
                         </div>
 
-                        <Link
-                          href={`/learn/${course.id}?c=${cIdx}&l=${lIdx}`}
-                          style={{ padding: '6px 16px', borderRadius: '100px', background: 'rgba(0, 212, 255, 0.1)', color: 'var(--cyan)', border: '1px solid rgba(0, 212, 255, 0.3)', textDecoration: 'none', fontSize: '12px', fontWeight: 'bold', whiteSpace: 'nowrap', transition: '0.3s' }}
-                        >
-                          学习本节课程
-                        </Link>
+                        {canAccess ? (
+                          <Link
+                            href={`/learn/${course.id}?c=${cIdx}&l=${lIdx}`}
+                            style={{ padding: '6px 16px', borderRadius: '100px', background: 'rgba(0, 212, 255, 0.1)', color: 'var(--cyan)', border: '1px solid rgba(0, 212, 255, 0.3)', textDecoration: 'none', fontSize: '12px', fontWeight: 'bold', whiteSpace: 'nowrap', transition: '0.3s' }}
+                          >
+                            学习本节课程
+                          </Link>
+                        ) : (
+                          <span style={{ padding: '6px 16px', borderRadius: '100px', background: 'rgba(255,180,60,0.08)', color: 'var(--warn)', border: '1px solid rgba(255,180,60,0.3)', fontSize: '12px', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                            🔒 需解锁
+                          </span>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -122,7 +187,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {course.syllabus?.map((item: string, i: number) => (
                 <li key={i} style={{ fontSize: '14px', color: 'var(--text-secondary)', display: 'flex', gap: '10px' }}>
-                  <span style={{ color: 'var(--cyan)', fontFamily: 'Orbitron' }}>{String(i+1).padStart(2, '0')}</span>
+                  <span style={{ color: 'var(--cyan)', fontFamily: 'Orbitron' }}>{String(i + 1).padStart(2, '0')}</span>
                   {item}
                 </li>
               ))}
@@ -146,9 +211,15 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
             </div>
           </div>
 
-          <Link href={`/learn/${course.id}`} style={{ display: 'block', textAlign: 'center', textDecoration: 'none', width: '100%', marginTop: '24px', padding: '16px', borderRadius: '100px', background: 'linear-gradient(120deg, var(--cyan), #4ae0ff)', color: '#05070d', fontWeight: 800, fontSize: '16px', border: 'none', cursor: 'pointer', boxShadow: '0 0 30px rgba(0,212,255,0.3)' }}>
-            开始学习本课程
-          </Link>
+          {canAccess ? (
+            <Link href={`/learn/${course.id}`} style={{ display: 'block', textAlign: 'center', textDecoration: 'none', width: '100%', marginTop: '24px', padding: '16px', borderRadius: '100px', background: 'linear-gradient(120deg, var(--cyan), #4ae0ff)', color: '#05070d', fontWeight: 800, fontSize: '16px', border: 'none', cursor: 'pointer', boxShadow: '0 0 30px rgba(0,212,255,0.3)' }}>
+              开始学习本课程
+            </Link>
+          ) : (
+            <Link href={course.access_level === 'advanced' ? '/dashboard/advanced' : '/login'} style={{ display: 'block', textAlign: 'center', textDecoration: 'none', width: '100%', marginTop: '24px', padding: '16px', borderRadius: '100px', background: 'transparent', border: '1px solid var(--warn)', color: 'var(--warn)', fontWeight: 700, fontSize: '15px' }}>
+              {course.access_level === 'advanced' ? '查看解锁条件 →' : '去登录 →'}
+            </Link>
+          )}
         </div>
       </div>
     </main>

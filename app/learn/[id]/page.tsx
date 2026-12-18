@@ -1,15 +1,16 @@
 import { createClient } from '@/lib/supabase/server'
 import LearnClient from './LearnClient'
 import { notFound, redirect } from 'next/navigation'
+import { getAdvancedAccess } from '@/lib/advanced-access'
 
 export const instant = false
 
 export default async function LearnPage({
   params,
-  searchParams
+  searchParams,
 }: {
-  params: Promise<{ id: string }>,
-  searchParams: Promise<{ c?: string, l?: string }>
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ c?: string; l?: string }>
 }) {
   const resolvedParams = await params
   const resolvedSearchParams = await searchParams
@@ -19,26 +20,34 @@ export default async function LearnPage({
   const initialLesson = resolvedSearchParams.l ? parseInt(resolvedSearchParams.l) : 0
 
   const supabase = await createClient()
-
-  // 1. 获取用户信息
   const { data: { user } } = await supabase.auth.getUser()
 
-  // 2. 获取课程
   const { data: course } = await supabase.from('courses').select('*').eq('id', courseId).single()
-
   if (!course) notFound()
+  if (course.status !== 'approved') notFound()
 
-  // 只有审核通过的课程才能进入学习页
-  if (course.status !== 'approved') {
-    notFound()
+  let isAdmin = false
+  if (user) {
+    const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
+    isAdmin = profile?.role === 'admin' || user.email === 'sj2282@sina.com'
   }
 
-  // 3. 权限拦截
-  if (course.access_level !== 'public' && !user) {
+  if (course.access_level === 'private' && !isAdmin) {
     redirect(`/modules/${courseId}`)
   }
 
-  // 4. 传入真实用户ID给客户端，用于读取学习进度
+  if (course.access_level === 'logged_in' && !user) {
+    redirect('/login')
+  }
+
+  if (course.access_level === 'advanced' && !isAdmin) {
+    if (!user) redirect('/login')
+    const access = await getAdvancedAccess(user.id)
+    if (!access.allowed) {
+      redirect(`/modules/${courseId}`)
+    }
+  }
+
   return (
     <LearnClient
       key={`${courseId}-${initialChapter}-${initialLesson}`}

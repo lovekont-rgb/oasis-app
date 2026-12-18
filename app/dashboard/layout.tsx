@@ -23,7 +23,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
         });
       `}} />
 
-      {/* 手机端菜单开关（电脑端隐藏） */}
       <input
         type="checkbox"
         id="dash-menu-toggle"
@@ -53,6 +52,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <nav className={styles.navMenu}>
           <Link href="/dashboard" className={styles.menuItem}>📊 概览</Link>
           <Link href="/dashboard/learning" className={styles.menuItem}>🎓 我的学习</Link>
+          <Link href="/dashboard/advanced" className={styles.menuItem}>🔓 进阶课权限</Link>
           <Link href="/dashboard/courses" className={styles.menuItem}>📚 我的课程</Link>
           <Link href="/dashboard/portfolio" className={styles.menuItem}>🎨 我的作品</Link>
           <Link href="/dashboard/qa" className={styles.menuItem}>💬 我的问答</Link>

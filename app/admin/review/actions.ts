@@ -28,6 +28,13 @@ async function notify(
   } catch {}
 }
 
+async function trySyncAdvancedUnlock(supabase: any, userId: string | null | undefined) {
+  if (!userId) return;
+  try {
+    await supabase.rpc('sync_advanced_unlock', { p_user_id: userId });
+  } catch {}
+}
+
 export async function approvePortfolio(id: number) {
   try {
     const admin = await requireAdmin();
@@ -35,10 +42,19 @@ export async function approvePortfolio(id: number) {
     const supabase = await createClient();
     const { data: portfolio } = await supabase.from('portfolios').select('user_id, title').eq('id', id).single();
     if (portfolio?.user_id === admin.userId) return { success: false, error: '不能审核自己发布的作品' };
-    const { error } = await supabase.from('portfolios').update({ status: 'approved', reject_reason: null }).eq('id', id);
+
+    const nowIso = new Date().toISOString();
+    const { error } = await supabase.from('portfolios').update({
+      status: 'approved',
+      reject_reason: null,
+      approved_at: nowIso,
+    }).eq('id', id);
     if (error) return { success: false, error: error.message };
+
     await notify(supabase, portfolio?.user_id, 'review', 'portfolio_approved', '你的作品已通过审核', portfolio?.title || '作品', `/portfolio/${id}`, admin.userId);
-    revalidatePath('/admin/review'); revalidatePath('/admin/portfolio'); revalidatePath('/portfolio');
+    await trySyncAdvancedUnlock(supabase, portfolio?.user_id);
+
+    revalidatePath('/admin/review'); revalidatePath('/admin/portfolio'); revalidatePath('/portfolio'); revalidatePath('/dashboard/advanced');
     return { success: true };
   } catch (err: any) { return { success: false, error: err.message }; }
 }
@@ -193,12 +209,14 @@ export async function approveCourse(id: number) {
     }).eq('id', id);
     if (error) return { success: false, error: error.message };
     await notify(supabase, course.author_id, 'review', 'course_approved', '你的课程已通过审核', course.title, `/modules/${id}`, admin.userId);
+    await trySyncAdvancedUnlock(supabase, course.author_id);
     revalidatePath('/admin/review');
     revalidatePath('/admin/courses');
     revalidatePath('/modules');
     revalidatePath(`/modules/${id}`);
     revalidatePath(`/learn/${id}`);
     revalidatePath('/dashboard/courses');
+    revalidatePath('/dashboard/advanced');
     return { success: true };
   } catch (err: any) { return { success: false, error: err.message }; }
 }
@@ -263,12 +281,14 @@ export async function approveCourseRevision(revisionId: number, courseId: number
     if (revErr) return { success: false, error: revErr.message };
 
     await notify(supabase, rev.author_id || course.author_id, 'review', 'course_revision_approved', '你的课程修改已通过审核', rev.title, `/modules/${courseId}`, admin.userId);
+    await trySyncAdvancedUnlock(supabase, rev.author_id || course.author_id);
     revalidatePath('/admin/review');
     revalidatePath('/admin/courses');
     revalidatePath('/modules');
     revalidatePath(`/modules/${courseId}`);
     revalidatePath(`/learn/${courseId}`);
     revalidatePath('/dashboard/courses');
+    revalidatePath('/dashboard/advanced');
     return { success: true };
   } catch (err: any) { return { success: false, error: err.message }; }
 }

@@ -4,12 +4,10 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { requireAdmin } from '@/lib/auth/require-admin';
 
-// 内部辅助函数：校验操作权限
 async function checkPermission(targetId: string) {
   const admin = await requireAdmin();
   if (!admin.ok) throw new Error('未登录或无权操作');
 
-  // 1. 不能操作自己
   if (targetId === admin.userId) {
     throw new Error('不能对自己执行此操作');
   }
@@ -19,7 +17,6 @@ async function checkPermission(targetId: string) {
 
   if (!targetProfile) throw new Error('目标用户不存在');
 
-  // 2. 普通 admin 不能操作其他 admin 或 owner
   if (!admin.isOwner && (targetProfile.role === 'admin' || targetProfile.role === 'owner')) {
     throw new Error('不能操作同级或更高级别的管理员');
   }
@@ -27,12 +24,32 @@ async function checkPermission(targetId: string) {
   return { supabase, admin };
 }
 
+async function notifyUser(
+  supabase: any,
+  userId: string,
+  subType: string,
+  title: string,
+  content: string,
+  link = '/dashboard/advanced'
+) {
+  try {
+    await supabase.rpc('notify_user', {
+      p_user_id: userId,
+      p_type: 'account',
+      p_sub_type: subType,
+      p_title: title,
+      p_content: content,
+      p_link: link,
+      p_actor_id: null,
+    });
+  } catch {}
+}
+
 export async function updateUserRole(targetId: string, newRole: 'user' | 'admin') {
   try {
     const { supabase } = await checkPermission(targetId);
     const { error } = await supabase.from('profiles').update({ role: newRole }).eq('id', targetId);
     if (error) return { success: false, error: error.message };
-    
     revalidatePath('/admin/users');
     return { success: true };
   } catch (err: any) {
@@ -45,7 +62,6 @@ export async function toggleUserMute(targetId: string, isMuted: boolean) {
     const { supabase } = await checkPermission(targetId);
     const { error } = await supabase.from('profiles').update({ is_muted: isMuted }).eq('id', targetId);
     if (error) return { success: false, error: error.message };
-    
     revalidatePath('/admin/users');
     return { success: true };
   } catch (err: any) {
@@ -58,9 +74,123 @@ export async function toggleUserBan(targetId: string, isBanned: boolean) {
     const { supabase } = await checkPermission(targetId);
     const { error } = await supabase.from('profiles').update({ is_banned: isBanned }).eq('id', targetId);
     if (error) return { success: false, error: error.message };
-    
     revalidatePath('/admin/users');
     return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err.message };
+  }
+}
+
+export async function grantAdvancedAccess(targetId: string, days: number = 365) {
+  try {
+    const { supabase, admin } = await checkPermission(targetId);
+    const now = new Date();
+    const expires = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+
+    const { data: existing } = await supabase
+      .from('advanced_unlocks')
+      .select('id')
+      .eq('user_id', targetId)
+      .maybeSingle();
+
+    if (existing) {
+      const { error } = await supabase
+        .from('advanced_unlocks')
+        .update({
+          status: 'active',
+          source: 'admin',
+          reason: `管理员手动开通（${days}天）`,
+          unlocked_at: now.toISOString(),
+          expires_at: expires.toISOString(),
+          reminder_3d_sent_at: null,
+          created_by: admin.userId,
+          updated_at: now.toISOString(),
+        })
+        .eq('user_id', targetId);
+      if (error) return { success: false, error: error.message };
+    } else {
+      const { error } = await supabase.from('advanced_unlocks').insert({
+        user_id: targetId,
+        status: 'active',
+        source: 'admin',
+        reason: `管理员手动开通（${days}天）`,
+        unlocked_at: now.toISOString(),
+        expires_at: expires.toISOString(),
+        created_by: admin.userId,
+        updated_at: now.toISOString(),
+      });
+      if (error) return { success: false, error: error.message };
+    }
+
+    await notifyUser(
+      supabase,
+      targetId,
+      'advanced_manual_granted',
+      '管理员已为你开通进阶课权限',
+      `你的进阶课权限已开通，有效期至 ${expires.toLocaleString('zh-CN')}。`
+    );
+
+    revalidatePath('/admin/users');
+    revalidatePath('/dashboard/advanced');
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err.message };
+  }
+}
+
+export async function revokeAdvancedAccess(targetId: string) {
+  try {
+    const { supabase } = await checkPermission(targetId);
+    const { error } = await supabase
+      .from('advanced_unlocks')
+      .update({
+        status: 'revoked',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('user_id', targetId);
+    if (error) return { success: false, error: error.message };
+
+    await notifyUser(
+      supabase,
+      targetId,
+      'advanced_revoked',
+      '进阶课权限已被管理员撤销',
+      '你的进阶课权限已被管理员撤销，如有疑问请联系管理员。'
+    );
+
+    revalidatePath('/admin/users');
+    revalidatePath('/dashboard/advanced');
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err.message };
+  }
+}
+
+export async function runAdvancedUnlockCheck() {
+  try {
+    const admin = await requireAdmin();
+    if (!admin.ok) return { success: false, error: '无权限操作' };
+
+    const supabase = await createClient();
+    const now = Date.now();
+    const threeDaysLater = new Date(now + 3 * 24 * 60 * 60 * 1000).toISOString();
+
+    const { data: rows } = await supabase
+      .from('advanced_unlocks')
+      .select('user_id')
+      .eq('status', 'active')
+      .lte('expires_at', threeDaysLater);
+
+    let processed = 0;
+    for (const row of rows || []) {
+      try {
+        await supabase.rpc('sync_advanced_unlock', { p_user_id: row.user_id });
+        processed += 1;
+      } catch {}
+    }
+
+    revalidatePath('/admin/users');
+    return { success: true, processed };
   } catch (err: any) {
     return { success: false, error: err.message };
   }

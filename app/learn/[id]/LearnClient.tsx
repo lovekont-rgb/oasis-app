@@ -124,7 +124,10 @@ export default function LearnClient({
   const handleMarkComplete = async () => {
     if (!currentLesson || !userId || completedLessons.includes(currentLesson.title)) return
     setIsSaving(true)
-    const res = await markLessonComplete(Number(courseId), currentLesson.title)
+
+    const minutes = Number(currentLesson.duration_minutes || 0) || 0
+    const res = await markLessonComplete(Number(courseId), currentLesson.title, minutes)
+
     if (res.success) {
       setCompletedLessons(prev => prev.includes(currentLesson.title) ? prev : [...prev, currentLesson.title])
       toast.success('已标记完成学习')
