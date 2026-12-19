@@ -151,17 +151,6 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
             )}
           </div>
 
-          {tips.length > 0 && (
-            <div className="ui-card" style={{ padding: '32px', borderColor: 'rgba(255,180,60,0.35)', background: 'rgba(255,180,60,0.04)' }}>
-              <h2 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '20px', color: 'var(--warn)' }}>⚠️ 避坑提醒与使用技巧</h2>
-              <ul style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: 1.9, paddingLeft: '20px', margin: 0 }}>
-                {tips.map((tip: string, i: number) => (
-                  <li key={i}>{tip}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -202,6 +191,17 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
               <p style={{ color: 'var(--text-dim)', fontSize: '14px' }}>暂未提供</p>
             )}
           </div>
+
+          {tips.length > 0 && (
+            <div className="ui-card" style={{ padding: '24px', borderColor: 'rgba(255,180,60,0.35)', background: 'rgba(255,180,60,0.04)' }}>
+              <h3 style={{ fontSize: '1.2rem', fontWeight: 'bold', marginBottom: '16px', color: 'var(--warn)' }}>⚠️ 避坑提醒与使用技巧</h3>
+              <ul style={{ color: 'var(--text-secondary)', fontSize: '13px', lineHeight: 1.8, paddingLeft: '18px', margin: 0 }}>
+                {tips.map((tip: string, i: number) => (
+                  <li key={i} style={{ marginBottom: '6px' }}>{tip}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="ui-card" style={{ padding: '24px', flex: 1 }}>
             <h3 style={{ fontSize: '1.2rem', fontWeight: 'bold', marginBottom: '16px', color: 'var(--text-primary)' }}>💡 品牌提示</h3>
