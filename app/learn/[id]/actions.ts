@@ -1,5 +1,5 @@
-import { isOwnerEmail } from '@/lib/auth/constants'
 'use server'
+import { isOwnerEmail } from '@/lib/auth/constants'
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 
