@@ -1,3 +1,4 @@
+import { isOwnerEmail } from '@/lib/auth/constants'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
@@ -30,7 +31,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
   let isAdmin = false
   if (user) {
     const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
-    isAdmin = profile?.role === 'admin' || user.email === 'sj2282@sina.com'
+    isAdmin = profile?.role === 'admin' || isOwnerEmail(user.email)
   }
 
   const { data: course } = await supabase.from('courses').select('*').eq('id', courseId).single()

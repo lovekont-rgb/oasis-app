@@ -1,3 +1,4 @@
+import { isOwnerEmail } from '@/lib/auth/constants'
 import { redirect } from 'next/navigation'
 import { requireAdmin } from '@/lib/auth/require-admin'
 import { computeCourseStats, computeSuperAdminCourseStats } from '@/lib/course-stats'
@@ -9,7 +10,7 @@ export default async function AdminCourseStatsPage() {
   const admin = await requireAdmin()
   if (!admin.ok) redirect('/login')
 
-  const isSuperAdmin = admin.isOwner || admin.email === 'sj2282@sina.com'
+  const isSuperAdmin = admin.isOwner || isOwnerEmail(admin.email)
 
   const data: any = isSuperAdmin
     ? await computeSuperAdminCourseStats()

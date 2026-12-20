@@ -1,5 +1,6 @@
 'use client'
 
+import { isOwnerEmail } from '@/lib/auth/constants'
 import { useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
@@ -38,11 +39,11 @@ export default function AuthForm({ initialMode = 'login' }: { initialMode?: 'log
         
         // 👇 核心优化：不用 router，直接用物理跳转，速度极快，绝不卡顿
         setTimeout(() => {
-          if (data.user?.email === 'sj2282@sina.com') {
-            window.location.replace('/admin')
-          } else {
-            window.location.replace('/dashboard')
-          }
+          if (isOwnerEmail(data.user?.email)) {
+  window.location.replace('/admin')
+} else {
+  window.location.replace('/dashboard')
+}
         }, 200)
 
       } else {

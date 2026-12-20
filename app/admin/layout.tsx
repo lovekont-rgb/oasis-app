@@ -1,3 +1,4 @@
+import { isOwnerEmail } from '@/lib/auth/constants'
 import Link from 'next/link'
 import styles from './admin.module.css'
 import { createClient } from '@/lib/supabase/server'
@@ -13,7 +14,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!user) redirect('/login')
 
   const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
-  const isSuperAdmin = user.email === 'sj2282@sina.com'
+  const isSuperAdmin = isOwnerEmail(user.email)
   const isAdmin = profile?.role === 'admin'
 
   if (!isSuperAdmin && !isAdmin) redirect('/login')

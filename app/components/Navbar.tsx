@@ -1,5 +1,6 @@
 'use client'
 
+import { isOwnerEmail } from '@/lib/auth/constants'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useState, useEffect, useRef } from 'react'
@@ -116,8 +117,8 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
 
   const displayName = initialUsername || user?.email?.split('@')[0] || 'U'
   const avatarLetter = displayName.charAt(0).toUpperCase()
-  const isSuperOrAdmin = user?.email === 'sj2282@sina.com' || userRole === 'admin'
-
+  const isSuperOrAdmin = isOwnerEmail(user?.email) || userRole === 'admin'
+  
   return (
     <header style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 9999, background: 'var(--nav-bg)', backdropFilter: 'blur(20px)', borderBottom: '1px solid var(--border-subtle)', transition: 'all 0.3s' }}>
       <div className="nav-container" style={{ position: 'relative' }}>

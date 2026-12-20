@@ -1,3 +1,4 @@
+import { isOwnerEmail } from '@/lib/auth/constants'
 import { createClient } from '@/lib/supabase/server'
 import LearnClient from './LearnClient'
 import { notFound, redirect } from 'next/navigation'
@@ -29,7 +30,7 @@ export default async function LearnPage({
   let isAdmin = false
   if (user) {
     const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
-    isAdmin = profile?.role === 'admin' || user.email === 'sj2282@sina.com'
+    isAdmin = profile?.role === 'admin' || isOwnerEmail(user.email)
   }
 
   if (course.access_level === 'private' && !isAdmin) {

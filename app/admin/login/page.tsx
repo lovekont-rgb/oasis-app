@@ -1,5 +1,6 @@
 'use client'
 
+import { isOwnerEmail } from '@/lib/auth/constants'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -26,7 +27,7 @@ export default function AdminLoginPage() {
     }
 
     // 登录成功，检查权限
-    if (data.user?.email === 'sj2282@sina.com') {
+    if (isOwnerEmail(data.user?.email)) {
       router.push('/admin')
       router.refresh()
     } else {

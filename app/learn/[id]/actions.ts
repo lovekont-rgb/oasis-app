@@ -1,3 +1,4 @@
+import { isOwnerEmail } from '@/lib/auth/constants'
 'use server'
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
@@ -19,7 +20,7 @@ export async function markLessonComplete(courseId: number, lessonTitle: string, 
   }
 
   const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
-  const isAdmin = profile?.role === 'admin' || user.email === 'sj2282@sina.com'
+  const isAdmin = profile?.role === 'admin' || isOwnerEmail(user.email)
 
   if (course.access_level === 'private' && !isAdmin) {
     return { success: false, error: '内部课程仅管理员可学习' }

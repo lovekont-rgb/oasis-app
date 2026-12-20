@@ -1,3 +1,4 @@
+import { isOwnerEmail } from '@/lib/auth/constants'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
@@ -42,7 +43,7 @@ export default async function AdminCourseStatDetailPage({
   const admin = await requireAdmin()
   if (!admin.ok) redirect('/login')
 
-  const isSuperAdmin = admin.isOwner || admin.email === 'sj2282@sina.com'
+  const isSuperAdmin = admin.isOwner || isOwnerEmail(admin.email)
   const { id } = await params
   const courseId = Number(id)
   const supabase = await createClient()

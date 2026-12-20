@@ -1,3 +1,4 @@
+import { isOwnerEmail } from '@/lib/auth/constants'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
@@ -41,7 +42,7 @@ export async function proxy(request: NextRequest) {
     if (path.startsWith('/admin')) {
       if (path === '/admin/login') return response;
 
-      const isSuperAdmin = user.email === 'sj2282@sina.com'
+      const isSuperAdmin = isOwnerEmail(user.email)
       const isAdmin = profile?.role === 'admin'
 
       // 既不是超管也不是普管，踢回专属登录页

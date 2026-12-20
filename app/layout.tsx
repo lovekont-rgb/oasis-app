@@ -1,3 +1,4 @@
+import { isOwnerEmail } from '@/lib/auth/constants'
 import { ToastProvider } from './components/Toast'
 import './globals.css'
 import Navbar from './components/Navbar'
@@ -26,8 +27,8 @@ async function NavbarWrapper() {
     }
   }
 
-  if (user?.email === 'sj2282@sina.com') {
-    role = 'admin'
+  if (isOwnerEmail(user?.email)) {
+  role = 'admin'
   }
 
   return <Navbar initialUser={user} userRole={role} avatarUrl={avatar_url} initialUsername={username} />
