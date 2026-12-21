@@ -1,6 +1,40 @@
 'use server'
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { headers } from 'next/headers'
+
+async function resolveIpLocation(headersList: Headers, realIp: string): Promise<string> {
+  // 1. 优先使用 Vercel 自带的 IP 地理头（零外呼、极快）
+  const city = headersList.get('x-vercel-ip-city')
+  const region = headersList.get('x-vercel-ip-country-region')
+  const country = headersList.get('x-vercel-ip-country')
+
+  if (city || region || country) {
+    const parts = [city, region, country]
+      .filter(Boolean)
+      .map(p => {
+        try { return decodeURIComponent(p as string) } catch { return p as string }
+      })
+    if (parts.length > 0) return parts.join(' · ')
+  }
+
+  // 2. 本地开发或非 Vercel 环境兜底：HTTPS 查询 + 超时，不阻塞提交
+  if (!realIp || realIp === '127.0.0.1' || realIp === '::1') return '本地'
+  try {
+    const res = await fetch(`https://ipwho.is/${encodeURIComponent(realIp)}?lang=zh-CN`, {
+      signal: AbortSignal.timeout(1200),
+      cache: 'no-store',
+    })
+    if (res.ok) {
+      const data = await res.json()
+      if (data?.success) {
+        const parts = [data.city, data.region, data.country].filter(Boolean)
+        return parts.length ? parts.join(' · ') : '未知'
+      }
+    }
+  } catch {}
+  return '未知'
+}
 
 export async function submitQuestion(formData: FormData) {
   const supabase = await createClient()
@@ -14,12 +48,18 @@ export async function submitQuestion(formData: FormData) {
   const content = formData.get('content') as string
   const userName = formData.get('user_name') as string || user?.email?.split('@')[0] || '匿名用户'
 
-  const ipLocation = ''
+  const headersList = await headers()
+  const realIp = headersList.get('x-forwarded-for')?.split(',')[0]?.trim() || ''
+  const ipLocation = await resolveIpLocation(headersList, realIp)
 
   if (!title || !content) return { success: false, error: '请填写完整信息。' }
 
   const { error } = await supabase.from('community_questions').insert({
-    user_id: user.id, user_name: userName, title, content, ip_location: ipLocation,
+    user_id: user.id,
+    user_name: userName,
+    title,
+    content,
+    ip_location: ipLocation,
     status: 'pending'
   })
 

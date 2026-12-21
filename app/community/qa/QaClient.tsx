@@ -121,10 +121,7 @@ export default function QaClient({
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
                 <h3 style={{ fontSize: '18px', fontWeight: 'bold', color: 'var(--text-primary)' }}>{q.title}</h3>
                 <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>
-                  {q.user_name}
-                  {q.ip_location && q.ip_location !== '未知' ? ` · 来自 ${q.ip_location}` : ''}
-                  {' · '}
-                  {new Date(q.created_at).toLocaleDateString()}
+                  {q.user_name} · 来自 {q.ip_location || '未知'} · {new Date(q.created_at).toLocaleDateString()}
                 </span>
               </div>
               <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '20px', lineHeight: 1.6 }}>{q.content}</p>
