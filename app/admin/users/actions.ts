@@ -6,16 +6,22 @@ import { requireAdmin } from '@/lib/auth/require-admin';
 
 async function checkPermission(targetId: string) {
   const admin = await requireAdmin();
-  if (!admin.ok) throw new Error('未登录或无权操作');
+  if (!admin.ok) throw new Error(admin.error || '未登录或无权操作');
 
   if (targetId === admin.userId) {
     throw new Error('不能对自己执行此操作');
   }
 
   const supabase = await createClient();
-  const { data: targetProfile } = await supabase.from('profiles').select('role').eq('id', targetId).single();
+  const { data: targetProfile, error: targetErr } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', targetId)
+    .single();
 
-  if (!targetProfile) throw new Error('目标用户不存在');
+  if (targetErr || !targetProfile) {
+    throw new Error('目标用户不存在或无权读取');
+  }
 
   if (!admin.isOwner && (targetProfile.role === 'admin' || targetProfile.role === 'owner')) {
     throw new Error('不能操作同级或更高级别的管理员');
@@ -169,17 +175,18 @@ export async function revokeAdvancedAccess(targetId: string) {
 export async function runAdvancedUnlockCheck() {
   try {
     const admin = await requireAdmin();
-    if (!admin.ok) return { success: false, error: '无权限操作' };
+    if (!admin.ok) return { success: false, error: admin.error || '无权限操作' };
 
     const supabase = await createClient();
-    const now = Date.now();
-    const threeDaysLater = new Date(now + 3 * 24 * 60 * 60 * 1000).toISOString();
+    const threeDaysLater = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
 
-    const { data: rows } = await supabase
+    const { data: rows, error: rowsErr } = await supabase
       .from('advanced_unlocks')
       .select('user_id')
       .eq('status', 'active')
       .lte('expires_at', threeDaysLater);
+
+    if (rowsErr) return { success: false, error: rowsErr.message };
 
     let processed = 0;
     for (const row of rows || []) {
