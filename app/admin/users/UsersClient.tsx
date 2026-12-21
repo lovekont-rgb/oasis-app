@@ -41,6 +41,7 @@ export default function UsersClient(props: {
     try {
       const res = await actionFn();
       if (res?.success) {
+        toast.success('操作成功');
         router.refresh();
       } else {
         toast.error(res?.error || '操作失败');
@@ -70,6 +71,19 @@ export default function UsersClient(props: {
     }
   };
 
+  const btnStyle = (loadingRow: boolean, color: string): React.CSSProperties => ({
+    padding: '4px 12px',
+    borderRadius: 6,
+    border: `1px solid ${color}`,
+    background: 'transparent',
+    color,
+    fontSize: 12,
+    whiteSpace: 'nowrap',
+    cursor: loadingRow ? 'wait' : 'pointer',
+    opacity: loadingRow ? 0.6 : 1,
+    transition: '0.2s',
+  });
+
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
@@ -79,16 +93,10 @@ export default function UsersClient(props: {
         <button
           type="button"
           onClick={handleCheckExpiring}
-          disabled={checking}
           style={{
+            ...btnStyle(checking, 'var(--cyan)'),
             padding: '8px 14px',
             borderRadius: 100,
-            border: '1px solid var(--cyan)',
-            background: 'transparent',
-            color: 'var(--cyan)',
-            fontSize: 12,
-            fontWeight: 700,
-            cursor: checking ? 'not-allowed' : 'pointer',
           }}
         >
           {checking ? '检查中...' : '立即检查到期提醒'}
@@ -155,21 +163,21 @@ export default function UsersClient(props: {
                     {advText}
                   </td>
                   <td style={{ padding: '16px' }}>
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                       {isAdminTarget && !isSelf && (
                         <button
-                          disabled={isRowLoading}
+                          type="button"
                           onClick={() => handleAction(u.id, () => updateUserRole(u.id, 'user'))}
-                          style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--border-subtle)', background: 'transparent', color: 'var(--text-secondary)', cursor: isRowLoading ? 'not-allowed' : 'pointer', fontSize: 12 }}
+                          style={btnStyle(isRowLoading, 'var(--text-secondary)')}
                         >
                           降级
                         </button>
                       )}
                       {u.role === 'user' && (
                         <button
-                          disabled={isRowLoading}
+                          type="button"
                           onClick={() => handleAction(u.id, () => updateUserRole(u.id, 'admin'))}
-                          style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--border-subtle)', background: 'transparent', color: 'var(--cyan)', cursor: isRowLoading ? 'not-allowed' : 'pointer', fontSize: 12 }}
+                          style={btnStyle(isRowLoading, 'var(--cyan)')}
                         >
                           升为管理员
                         </button>
@@ -177,9 +185,9 @@ export default function UsersClient(props: {
 
                       {u.role !== 'owner' && !isSelf && (
                         <button
-                          disabled={isRowLoading}
+                          type="button"
                           onClick={() => handleAction(u.id, () => toggleUserMute(u.id, !u.is_muted))}
-                          style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--border-subtle)', background: 'transparent', color: u.is_muted ? 'var(--green)' : 'var(--warning)', cursor: isRowLoading ? 'not-allowed' : 'pointer', fontSize: 12 }}
+                          style={btnStyle(isRowLoading, u.is_muted ? 'var(--green)' : 'var(--warn)')}
                         >
                           {u.is_muted ? '解禁言' : '禁言'}
                         </button>
@@ -187,9 +195,9 @@ export default function UsersClient(props: {
 
                       {u.role !== 'owner' && !isSelf && (
                         <button
-                          disabled={isRowLoading}
+                          type="button"
                           onClick={() => handleAction(u.id, () => toggleUserBan(u.id, !u.is_banned))}
-                          style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--border-subtle)', background: 'transparent', color: u.is_banned ? 'var(--green)' : 'var(--danger)', cursor: isRowLoading ? 'not-allowed' : 'pointer', fontSize: 12 }}
+                          style={btnStyle(isRowLoading, u.is_banned ? 'var(--green)' : 'var(--danger)')}
                         >
                           {u.is_banned ? '解封' : '封禁'}
                         </button>
@@ -199,25 +207,25 @@ export default function UsersClient(props: {
                         <>
                           {!(unlock?.status === 'active' && expiresAt > now) ? (
                             <button
-                              disabled={isRowLoading}
+                              type="button"
                               onClick={() => handleAction(u.id, () => grantAdvancedAccess(u.id, 365))}
-                              style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--green)', background: 'transparent', color: 'var(--green)', cursor: isRowLoading ? 'not-allowed' : 'pointer', fontSize: 12, whiteSpace: 'nowrap' }}
+                              style={btnStyle(isRowLoading, 'var(--green)')}
                             >
                               开通进阶课1年
                             </button>
                           ) : (
                             <>
                               <button
-                                disabled={isRowLoading}
+                                type="button"
                                 onClick={() => handleAction(u.id, () => grantAdvancedAccess(u.id, 365))}
-                                style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--cyan)', background: 'transparent', color: 'var(--cyan)', cursor: isRowLoading ? 'not-allowed' : 'pointer', fontSize: 12, whiteSpace: 'nowrap' }}
+                                style={btnStyle(isRowLoading, 'var(--cyan)')}
                               >
                                 续期1年
                               </button>
                               <button
-                                disabled={isRowLoading}
+                                type="button"
                                 onClick={() => handleAction(u.id, () => revokeAdvancedAccess(u.id))}
-                                style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--danger)', background: 'transparent', color: 'var(--danger)', cursor: isRowLoading ? 'not-allowed' : 'pointer', fontSize: 12, whiteSpace: 'nowrap' }}
+                                style={btnStyle(isRowLoading, 'var(--danger)')}
                               >
                                 撤销进阶课
                               </button>

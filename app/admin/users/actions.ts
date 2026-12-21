@@ -54,8 +54,15 @@ async function notifyUser(
 export async function updateUserRole(targetId: string, newRole: 'user' | 'admin') {
   try {
     const { supabase } = await checkPermission(targetId);
-    const { error } = await supabase.from('profiles').update({ role: newRole }).eq('id', targetId);
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ role: newRole })
+      .eq('id', targetId)
+      .select('id');
+
     if (error) return { success: false, error: error.message };
+    if (!data || data.length === 0) return { success: false, error: '更新失败：没有权限或用户不存在' };
+
     revalidatePath('/admin/users');
     return { success: true };
   } catch (err: any) {
@@ -66,8 +73,15 @@ export async function updateUserRole(targetId: string, newRole: 'user' | 'admin'
 export async function toggleUserMute(targetId: string, isMuted: boolean) {
   try {
     const { supabase } = await checkPermission(targetId);
-    const { error } = await supabase.from('profiles').update({ is_muted: isMuted }).eq('id', targetId);
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ is_muted: isMuted })
+      .eq('id', targetId)
+      .select('id');
+
     if (error) return { success: false, error: error.message };
+    if (!data || data.length === 0) return { success: false, error: '更新失败：没有权限或用户不存在' };
+
     revalidatePath('/admin/users');
     return { success: true };
   } catch (err: any) {
@@ -78,8 +92,15 @@ export async function toggleUserMute(targetId: string, isMuted: boolean) {
 export async function toggleUserBan(targetId: string, isBanned: boolean) {
   try {
     const { supabase } = await checkPermission(targetId);
-    const { error } = await supabase.from('profiles').update({ is_banned: isBanned }).eq('id', targetId);
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ is_banned: isBanned })
+      .eq('id', targetId)
+      .select('id');
+
     if (error) return { success: false, error: error.message };
+    if (!data || data.length === 0) return { success: false, error: '更新失败：没有权限或用户不存在' };
+
     revalidatePath('/admin/users');
     return { success: true };
   } catch (err: any) {
@@ -100,7 +121,7 @@ export async function grantAdvancedAccess(targetId: string, days: number = 365) 
       .maybeSingle();
 
     if (existing) {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('advanced_unlocks')
         .update({
           status: 'active',
@@ -112,20 +133,28 @@ export async function grantAdvancedAccess(targetId: string, days: number = 365) 
           created_by: admin.userId,
           updated_at: now.toISOString(),
         })
-        .eq('user_id', targetId);
+        .eq('user_id', targetId)
+        .select('id');
+
       if (error) return { success: false, error: error.message };
+      if (!data || data.length === 0) return { success: false, error: '续期失败：无权限或记录不存在' };
     } else {
-      const { error } = await supabase.from('advanced_unlocks').insert({
-        user_id: targetId,
-        status: 'active',
-        source: 'admin',
-        reason: `管理员手动开通（${days}天）`,
-        unlocked_at: now.toISOString(),
-        expires_at: expires.toISOString(),
-        created_by: admin.userId,
-        updated_at: now.toISOString(),
-      });
+      const { data, error } = await supabase
+        .from('advanced_unlocks')
+        .insert({
+          user_id: targetId,
+          status: 'active',
+          source: 'admin',
+          reason: `管理员手动开通（${days}天）`,
+          unlocked_at: now.toISOString(),
+          expires_at: expires.toISOString(),
+          created_by: admin.userId,
+          updated_at: now.toISOString(),
+        })
+        .select('id');
+
       if (error) return { success: false, error: error.message };
+      if (!data || data.length === 0) return { success: false, error: '开通失败：无权限' };
     }
 
     await notifyUser(
@@ -147,14 +176,17 @@ export async function grantAdvancedAccess(targetId: string, days: number = 365) 
 export async function revokeAdvancedAccess(targetId: string) {
   try {
     const { supabase } = await checkPermission(targetId);
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('advanced_unlocks')
       .update({
         status: 'revoked',
         updated_at: new Date().toISOString(),
       })
-      .eq('user_id', targetId);
+      .eq('user_id', targetId)
+      .select('id');
+
     if (error) return { success: false, error: error.message };
+    if (!data || data.length === 0) return { success: false, error: '撤销失败：无权限或记录不存在' };
 
     await notifyUser(
       supabase,
