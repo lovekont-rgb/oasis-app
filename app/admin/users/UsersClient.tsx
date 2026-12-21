@@ -121,10 +121,11 @@ export default function UsersClient(props: {
               const unlock = u.advanced_unlock;
               const now = Date.now();
               const expiresAt = unlock?.expires_at ? new Date(unlock.expires_at).getTime() : 0;
+              const isActive = unlock?.status === 'active' && expiresAt > now;
 
               let advText = '未开通';
               let advColor = 'var(--text-dim)';
-              if (unlock?.status === 'active' && expiresAt > now) {
+              if (isActive) {
                 advText = `已开通 · 至 ${formatTime(unlock.expires_at)}`;
                 advColor = 'var(--green)';
               } else if (unlock?.status === 'revoked') {
@@ -205,7 +206,7 @@ export default function UsersClient(props: {
 
                       {!isSelf && u.role !== 'owner' && (
                         <>
-                          {!(unlock?.status === 'active' && expiresAt > now) ? (
+                          {!isActive ? (
                             <button
                               type="button"
                               onClick={() => handleAction(u.id, () => grantAdvancedAccess(u.id, 365))}

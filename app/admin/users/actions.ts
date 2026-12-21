@@ -4,6 +4,12 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { requireAdmin } from '@/lib/auth/require-admin';
 
+function addOneYear(base: Date) {
+  const d = new Date(base);
+  d.setFullYear(d.getFullYear() + 1);
+  return d;
+}
+
 async function checkPermission(targetId: string) {
   const admin = await requireAdmin();
   if (!admin.ok) throw new Error(admin.error || '未登录或无权操作');
@@ -112,13 +118,27 @@ export async function grantAdvancedAccess(targetId: string, days: number = 365) 
   try {
     const { supabase, admin } = await checkPermission(targetId);
     const now = new Date();
-    const expires = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
 
-    const { data: existing } = await supabase
+    const { data: existing, error: existingErr } = await supabase
       .from('advanced_unlocks')
-      .select('id')
+      .select('id, status, expires_at')
       .eq('user_id', targetId)
       .maybeSingle();
+
+    if (existingErr) return { success: false, error: existingErr.message };
+
+    let baseDate = now;
+    let isRenewal = false;
+
+    if (existing && existing.status === 'active' && existing.expires_at) {
+      const existingExpires = new Date(existing.expires_at);
+      if (!isNaN(existingExpires.getTime()) && existingExpires.getTime() > now.getTime()) {
+        baseDate = existingExpires;
+        isRenewal = true;
+      }
+    }
+
+    const expires = days === 365 ? addOneYear(baseDate) : new Date(baseDate.getTime() + days * 24 * 60 * 60 * 1000);
 
     if (existing) {
       const { data, error } = await supabase
@@ -126,8 +146,8 @@ export async function grantAdvancedAccess(targetId: string, days: number = 365) 
         .update({
           status: 'active',
           source: 'admin',
-          reason: `管理员手动开通（${days}天）`,
-          unlocked_at: now.toISOString(),
+          reason: isRenewal ? '管理员续期1年' : '管理员手动开通1年',
+          unlocked_at: isRenewal ? undefined : now.toISOString(),
           expires_at: expires.toISOString(),
           reminder_3d_sent_at: null,
           created_by: admin.userId,
@@ -137,7 +157,7 @@ export async function grantAdvancedAccess(targetId: string, days: number = 365) 
         .select('id');
 
       if (error) return { success: false, error: error.message };
-      if (!data || data.length === 0) return { success: false, error: '续期失败：无权限或记录不存在' };
+      if (!data || data.length === 0) return { success: false, error: '操作失败：无权限或记录不存在' };
     } else {
       const { data, error } = await supabase
         .from('advanced_unlocks')
@@ -145,7 +165,7 @@ export async function grantAdvancedAccess(targetId: string, days: number = 365) 
           user_id: targetId,
           status: 'active',
           source: 'admin',
-          reason: `管理员手动开通（${days}天）`,
+          reason: '管理员手动开通1年',
           unlocked_at: now.toISOString(),
           expires_at: expires.toISOString(),
           created_by: admin.userId,
@@ -160,9 +180,9 @@ export async function grantAdvancedAccess(targetId: string, days: number = 365) 
     await notifyUser(
       supabase,
       targetId,
-      'advanced_manual_granted',
-      '管理员已为你开通进阶课权限',
-      `你的进阶课权限已开通，有效期至 ${expires.toLocaleString('zh-CN')}。`
+      isRenewal ? 'advanced_manual_renewed' : 'advanced_manual_granted',
+      isRenewal ? '管理员已为你续期进阶课权限' : '管理员已为你开通进阶课权限',
+      `你的进阶课权限有效期至 ${expires.toLocaleString('zh-CN')}。`
     );
 
     revalidatePath('/admin/users');
