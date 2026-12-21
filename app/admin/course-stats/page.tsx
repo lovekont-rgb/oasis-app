@@ -1,6 +1,6 @@
-import { isOwnerEmail } from '@/lib/auth/constants'
 import { redirect } from 'next/navigation'
 import { requireAdmin } from '@/lib/auth/require-admin'
+import { isOwnerEmail } from '@/lib/auth/constants'
 import { computeCourseStats, computeSuperAdminCourseStats } from '@/lib/course-stats'
 import CourseStatsClient from './CourseStatsClient'
 

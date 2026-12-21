@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import { toast } from '@/app/components/Toast'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
@@ -240,11 +241,13 @@ export default function LearnClient({
                   style={{ width: '100%', height: '100%', border: 'none', background: '#fff' }}
                 />
               ) : docKind === 'image' ? (
-                <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px', overflow: 'auto' }}>
-                  <img
+                <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
+                  <Image
                     src={currentLesson.url}
                     alt={currentLesson.title}
-                    style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 8 }}
+                    fill
+                    unoptimized
+                    style={{ objectFit: 'contain', padding: '20px' }}
                   />
                 </div>
               ) : docKind === 'video' ? (

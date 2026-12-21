@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import { isOwnerEmail } from '@/lib/auth/constants'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -12,12 +13,12 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
   const pathname = usePathname()
   const router = useRouter()
   const supabase = createClient()
-  
+
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [user, setUser] = useState<any>(initialUser)
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
-  
+
   const dropdownRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLDivElement>(null)
   const searchBtnRef = useRef<HTMLButtonElement>(null)
@@ -54,18 +55,18 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
 
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node
-      
+
       if (dropdownRef.current && !dropdownRef.current.contains(target)) {
         setIsDropdownOpen(false)
       }
-      
+
       if (searchRef.current && !searchRef.current.contains(target)) {
         if (searchBtnRef.current && !searchBtnRef.current.contains(target)) {
           setIsSearchOpen(false)
         }
       }
     }
-    
+
     document.addEventListener('click', handleClickOutside)
     return () => {
       subscription.unsubscribe()
@@ -90,13 +91,13 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
   const handleSearchSubmit = (e: React.FormEvent, searchTerm: string) => {
     e.preventDefault()
     if (!searchTerm.trim()) return
-    
+
     const newHistory = [searchTerm, ...history.filter(h => h !== searchTerm)].slice(0, 5)
     setHistory(newHistory)
     localStorage.setItem('oasis_search_history', JSON.stringify(newHistory))
-    
+
     setIsSearchOpen(false)
-    setIsMobileMenuOpen(false) // 手机端搜索后收起菜单
+    setIsMobileMenuOpen(false)
     setQuery('')
     router.push(`/search?q=${encodeURIComponent(searchTerm)}`)
   }
@@ -118,17 +119,16 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
   const displayName = initialUsername || user?.email?.split('@')[0] || 'U'
   const avatarLetter = displayName.charAt(0).toUpperCase()
   const isSuperOrAdmin = isOwnerEmail(user?.email) || userRole === 'admin'
-  
+
   return (
     <header style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 9999, background: 'var(--nav-bg)', backdropFilter: 'blur(20px)', borderBottom: '1px solid var(--border-subtle)', transition: 'all 0.3s' }}>
       <div className="nav-container" style={{ position: 'relative' }}>
-        
+
         <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: '12px', zIndex: 2 }}>
           <div style={{ width: 32, height: 32, borderRadius: 10, background: 'linear-gradient(135deg, var(--violet), var(--cyan))', display: 'grid', placeItems: 'center', color: '#fff', fontWeight: 900, fontSize: 14, boxShadow: '0 0 20px rgba(0, 212, 255, 0.3)' }}>O</div>
           <span style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: 20, letterSpacing: '0.04em', color: 'var(--text-primary)' }}>OASIS</span>
         </Link>
 
-        {/* 桌面端导航 */}
         <nav className="desktop-nav" style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: '24px', fontSize: 14, fontWeight: 500, zIndex: 1 }}>
           {links.map(link => (
             <Link key={link.href} href={link.href} style={{ color: pathname === link.href ? 'var(--text-primary)' : 'var(--text-secondary)', position: 'relative', transition: '0.2s', whiteSpace: 'nowrap' }}>
@@ -139,28 +139,30 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
         </nav>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '20px', zIndex: 2 }}>
-          
-          <button 
+
+          <button
             ref={searchBtnRef}
-            onClick={() => setIsSearchOpen(!isSearchOpen)} 
+            onClick={() => setIsSearchOpen(!isSearchOpen)}
             style={{ background: 'none', border: 'none', color: isSearchOpen ? 'var(--cyan)' : 'var(--text-secondary)', fontSize: '14px', cursor: 'pointer', fontWeight: 500, transition: '0.3s' }}
           >
             搜索
           </button>
-          
+
           <ThemeToggle />
           {user && <NotificationBell />}
-          
+
           {user ? (
             <div style={{ position: 'relative' }} ref={dropdownRef}>
-              <button 
-                type="button" 
+              <button
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   setIsDropdownOpen(!isDropdownOpen);
-                }} 
+                }}
                 style={{ width: 36, height: 36, borderRadius: '50%', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', border: '2px solid var(--border-subtle)', color: '#fff', fontWeight: 'bold', fontSize: '16px', display: 'grid', placeItems: 'center', cursor: 'pointer', transition: '0.3s', boxShadow: isDropdownOpen ? '0 0 15px rgba(0, 212, 255, 0.4)' : 'none', padding: 0, overflow: 'hidden' }}>
-                {avatarUrl ? <img src={avatarUrl} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : avatarLetter}
+                {avatarUrl ? (
+                  <Image src={avatarUrl} alt="avatar" width={36} height={36} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                ) : avatarLetter}
               </button>
               {isDropdownOpen && (
                 <div style={{ position: 'absolute', top: '48px', right: 0, width: '220px', background: 'var(--surface-card)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '8px', backdropFilter: 'blur(20px)', boxShadow: '0 10px 30px rgba(0,0,0,0.5)', display: 'flex', flexDirection: 'column', gap: '4px', zIndex: 10000 }}>
@@ -182,8 +184,7 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
             </div>
           )}
 
-          {/* 👇 新增：移动端汉堡菜单按钮 */}
-          <button 
+          <button
             className="mobile-menu-btn"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             style={{ display: 'none', background: 'transparent', border: 'none', color: 'var(--text-primary)', fontSize: '24px', cursor: 'pointer' }}
@@ -192,31 +193,30 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
           </button>
         </div>
 
-        {/* 搜索框区域（同之前） */}
         {isSearchOpen && (
-          <div 
-            ref={searchRef} 
+          <div
+            ref={searchRef}
             onClick={(e) => e.stopPropagation()}
             style={{ position: 'absolute', top: '100%', left: 0, right: 0, padding: '20px 24px', background: 'var(--nav-bg)', backdropFilter: 'blur(20px)', borderBottom: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', alignItems: 'center', boxShadow: '0 10px 30px rgba(0,0,0,0.5)', animation: 'fadeInDown 0.3s ease' }}
           >
             <form onSubmit={(e) => handleSearchSubmit(e, query)} style={{ width: '100%', maxWidth: '600px', position: 'relative', display: 'flex', alignItems: 'center' }}>
-              <input 
-                type="text" 
+              <input
+                type="text"
                 value={query}
                 onChange={(e) => handleInputChange(e.target.value)}
-                placeholder="搜索课程、工具、提示词或标签..." 
-                autoFocus 
-                style={{ width: '100%', padding: '14px 88px 14px 48px', borderRadius: '100px', background: 'var(--bg-void)', border: '1px solid var(--border-glow)', color: 'var(--text-primary)', fontSize: '15px', outline: 'none', boxShadow: '0 0 20px rgba(0,212,255,0.1)' }} 
+                placeholder="搜索课程、工具、提示词或标签..."
+                autoFocus
+                style={{ width: '100%', padding: '14px 88px 14px 48px', borderRadius: '100px', background: 'var(--bg-void)', border: '1px solid var(--border-glow)', color: 'var(--text-primary)', fontSize: '15px', outline: 'none', boxShadow: '0 0 20px rgba(0,212,255,0.1)' }}
               />
               <span style={{ position: 'absolute', left: '18px', top: '50%', transform: 'translateY(-50%)', color: 'var(--cyan)', fontSize: '14px', fontWeight: 'bold' }}>搜</span>
-              
-              <button 
+
+              <button
                 type="submit"
                 disabled={!hasQuery}
                 style={{
                   position: 'absolute', right: '6px', top: '6px', bottom: '6px',
                   padding: '0 24px', borderRadius: '100px',
-                  background: hasQuery ? 'var(--cyan)' : 'transparent', 
+                  background: hasQuery ? 'var(--cyan)' : 'transparent',
                   color: hasQuery ? '#05070d' : 'var(--text-dim)',
                   border: hasQuery ? 'none' : '1px solid var(--border-subtle)',
                   fontWeight: 'bold', fontSize: '14px', cursor: hasQuery ? 'pointer' : 'not-allowed',
@@ -262,9 +262,8 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
           </div>
         )}
 
-        {/* 👇 新增：移动端下拉抽屉 */}
         {isMobileMenuOpen && (
-          <div 
+          <div
             style={{
               position: 'absolute', top: '100%', left: 0, right: 0,
               background: 'var(--nav-bg)', backdropFilter: 'blur(20px)',
@@ -296,8 +295,7 @@ export default function Navbar({ initialUser, userRole, avatarUrl, initialUserna
       <style dangerouslySetInnerHTML={{__html: `
         @keyframes fadeInDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
         .dropdown-item:hover { background: rgba(0, 212, 255, 0.1) !important; }
-        
-        /* 移动端响应式代码 */
+
         @media (max-width: 900px) {
           .desktop-nav { display: none !important; }
           .mobile-menu-btn { display: block !important; }

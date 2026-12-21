@@ -1,9 +1,9 @@
-import { isOwnerEmail } from '@/lib/auth/constants'
 import Link from 'next/link'
 import styles from './admin.module.css'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import AdminLogoutButton from './AdminLogoutButton'
+import { isOwnerEmail } from '@/lib/auth/constants'
 
 export const instant = false
 

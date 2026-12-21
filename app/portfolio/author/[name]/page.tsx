@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 
@@ -67,7 +68,6 @@ export default async function AuthorPage(props: { params: Promise<{ name: string
     console.error('查询作者信息失败:', err);
   }
 
-  // 查课程所属大模块
   const groupIds = Array.from(new Set(courses.map((c: any) => c.group_id).filter(Boolean)));
   const groupMap: Record<string, string> = {};
   if (groupIds.length > 0) {
@@ -120,7 +120,7 @@ export default async function AuthorPage(props: { params: Promise<{ name: string
           }}
         >
           {displayAvatar ? (
-            <img src={displayAvatar} alt={displayName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            <Image src={displayAvatar} alt={displayName} width={120} height={120} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           ) : (
             displayName.charAt(0).toUpperCase()
           )}
@@ -215,7 +215,13 @@ export default async function AuthorPage(props: { params: Promise<{ name: string
             <Link key={item.id} href={`/portfolio/${item.id}`} style={{ textDecoration: 'none' }}>
               <div className="ui-card" style={{ padding: 0, overflow: 'hidden', height: '100%' }}>
                 <div style={{ position: 'relative', paddingTop: '60%', background: 'var(--bg-void)' }}>
-                  <img src={item.cover_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'} alt={item.title} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <Image
+                    src={item.cover_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'}
+                    alt={item.title}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    style={{ objectFit: 'cover' }}
+                  />
                 </div>
                 <div style={{ padding: 20 }}>
                   <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>{item.title}</h3>

@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import { Suspense } from 'react';
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
@@ -62,7 +63,7 @@ async function DashboardData({ userId, username }: { userId: string, username: s
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', background: 'var(--bg-void)', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
         <Link href={`/portfolio/author/${encodeURIComponent(user.username)}`} style={{ display: 'block', width: '40px', height: '40px', borderRadius: '50%', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', overflow: 'hidden', flexShrink: 0 }}>
-          {user.avatar_url ? <img src={user.avatar_url} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: '#fff', fontWeight: 'bold' }}>{user.username?.charAt(0).toUpperCase()}</div>}
+          {user.avatar_url ? <Image src={user.avatar_url} alt="avatar" width={40} height={40} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: '#fff', fontWeight: 'bold' }}>{user.username?.charAt(0).toUpperCase()}</div>}
         </Link>
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           <Link href={`/portfolio/author/${encodeURIComponent(user.username)}`} style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', textDecoration: 'none' }}>{user.username}</Link>
@@ -103,7 +104,7 @@ async function DashboardData({ userId, username }: { userId: string, username: s
               followerProfiles.map(u => (
                 <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 16px', background: 'var(--bg-void)', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
                   <Link href={`/portfolio/author/${encodeURIComponent(u.username)}`} style={{ display: 'block', width: '40px', height: '40px', borderRadius: '50%', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', overflow: 'hidden', flexShrink: 0 }}>
-                    {u.avatar_url ? <img src={u.avatar_url} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: '#fff', fontWeight: 'bold' }}>{u.username?.charAt(0).toUpperCase()}</div>}
+                    {u.avatar_url ? <Image src={u.avatar_url} alt="avatar" width={40} height={40} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: '#fff', fontWeight: 'bold' }}>{u.username?.charAt(0).toUpperCase()}</div>}
                   </Link>
                   <div style={{ display: 'flex', flexDirection: 'column' }}>
                     <Link href={`/portfolio/author/${encodeURIComponent(u.username)}`} style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', textDecoration: 'none' }}>{u.username}</Link>

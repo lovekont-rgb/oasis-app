@@ -10,11 +10,11 @@ export default function AuthForm({ initialMode = 'login' }: { initialMode?: 'log
   const [isLogin, setIsLogin] = useState(initialMode === 'login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  
+
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState('')
   const [isSuccess, setIsSuccess] = useState(false)
-  
+
   const supabase = createClient()
 
   const switchTab = (loginMode: boolean) => {
@@ -33,17 +33,22 @@ export default function AuthForm({ initialMode = 'login' }: { initialMode?: 'log
       if (isLogin) {
         const { data, error } = await supabase.auth.signInWithPassword({ email, password })
         if (error) throw error
-        
+
         setIsSuccess(true)
         setMsg('登录成功，正在进入...')
-        
-        // 👇 核心优化：不用 router，直接用物理跳转，速度极快，绝不卡顿
+
+        let isAdminUser = isOwnerEmail(data.user?.email)
+        if (!isAdminUser && data.user?.id) {
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', data.user.id)
+            .single()
+          isAdminUser = profile?.role === 'admin'
+        }
+
         setTimeout(() => {
-          if (isOwnerEmail(data.user?.email)) {
-  window.location.replace('/admin')
-} else {
-  window.location.replace('/dashboard')
-}
+          window.location.replace(isAdminUser ? '/admin' : '/dashboard')
         }, 200)
 
       } else {
@@ -88,7 +93,7 @@ export default function AuthForm({ initialMode = 'login' }: { initialMode?: 'log
         </div>
 
         {msg && (
-          <div style={{ 
+          <div style={{
             padding: '12px', marginBottom: '20px', borderRadius: '8px', fontSize: '13px', textAlign: 'center', fontWeight: 'bold',
             background: isSuccess ? 'rgba(60, 220, 140, 0.1)' : 'rgba(255, 68, 68, 0.1)',
             color: isSuccess ? '#3cdc8c' : '#ff4444',

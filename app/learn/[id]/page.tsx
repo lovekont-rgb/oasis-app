@@ -1,8 +1,8 @@
-import { isOwnerEmail } from '@/lib/auth/constants'
 import { createClient } from '@/lib/supabase/server'
 import LearnClient from './LearnClient'
 import { notFound, redirect } from 'next/navigation'
 import { getAdvancedAccess } from '@/lib/advanced-access'
+import { isOwnerEmail } from '@/lib/auth/constants'
 
 export const instant = false
 

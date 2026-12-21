@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -134,10 +135,13 @@ export default function NotificationBell() {
                           }}
                         >
                           {n.actor.avatar_url ? (
-                            <img
+                            <Image
                               src={n.actor.avatar_url}
                               alt={n.actor.username || ''}
+                              width={22}
+                              height={22}
                               className={styles.actorAvatar}
+                              style={{ objectFit: 'cover' }}
                             />
                           ) : (
                             <span className={styles.actorAvatarFallback}>

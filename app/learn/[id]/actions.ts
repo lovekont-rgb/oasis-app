@@ -1,7 +1,7 @@
 'use server'
-import { isOwnerEmail } from '@/lib/auth/constants'
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { isOwnerEmail } from '@/lib/auth/constants'
 
 export async function markLessonComplete(courseId: number, lessonTitle: string, studyMinutes: number = 0) {
   const supabase = await createClient()

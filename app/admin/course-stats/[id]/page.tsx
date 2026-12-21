@@ -1,8 +1,8 @@
-import { isOwnerEmail } from '@/lib/auth/constants'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { requireAdmin } from '@/lib/auth/require-admin'
+import { isOwnerEmail } from '@/lib/auth/constants'
 import {
   computeCourseStats,
   computeSuperAdminCourseStats,
@@ -61,7 +61,6 @@ export default async function AdminCourseStatDetailPage({
     ? data.userDetailsByCourse?.[courseId] || []
     : []
 
-  // 最近 50 条学习记录，并关联用户名
   const { data: recentRaw } = await supabase
     .from('learning_progress')
     .select('id, user_id, lesson_title, created_at')
@@ -147,7 +146,6 @@ export default async function AdminCourseStatDetailPage({
         </div>
       </div>
 
-      {/* 课时完成总览 */}
       <div className="ui-card" style={{ padding: 0, overflow: 'hidden', marginBottom: 24 }}>
         <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-subtle)', fontWeight: 700, color: 'var(--text-primary)' }}>
           课时完成总览
@@ -177,7 +175,6 @@ export default async function AdminCourseStatDetailPage({
         </table>
       </div>
 
-      {/* 超管详细统计 */}
       {isSuperAdmin && (
         <div className="ui-card" style={{ padding: 0, overflow: 'hidden', marginBottom: 24, borderColor: 'rgba(255,215,0,0.35)' }}>
           <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-subtle)', fontWeight: 700, color: '#ffd700', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -226,7 +223,6 @@ export default async function AdminCourseStatDetailPage({
         </div>
       )}
 
-      {/* 最近学习记录 */}
       <div className="ui-card" style={{ padding: 0, overflow: 'hidden' }}>
         <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-subtle)', fontWeight: 700, color: 'var(--text-primary)' }}>
           最近学习记录（最多显示 50 条）

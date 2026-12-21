@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Notification, NotificationFilter } from '@/lib/types/notification';
@@ -137,10 +138,13 @@ export default function NotificationsClient({ initialItems }: { initialItems: No
                       }}
                     >
                       {n.actor.avatar_url ? (
-                        <img
+                        <Image
                           src={n.actor.avatar_url}
                           alt={n.actor.username || ''}
+                          width={22}
+                          height={22}
                           className={styles.actorAvatar}
+                          style={{ objectFit: 'cover' }}
                         />
                       ) : (
                         <span className={styles.actorAvatarFallback}>

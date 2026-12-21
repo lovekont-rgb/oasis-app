@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
@@ -40,7 +41,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <div className={styles.userProfile}>
           <div className={styles.avatar} style={{ overflow: 'hidden' }}>
             {profile?.avatar_url ? (
-              <img src={profile.avatar_url} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <Image src={profile.avatar_url} alt="avatar" width={80} height={80} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             ) : (
               avatarLetter
             )}

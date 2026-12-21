@@ -1,7 +1,6 @@
 'use server'
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
-import { headers } from 'next/headers'
 
 export async function submitQuestion(formData: FormData) {
   const supabase = await createClient()
@@ -15,14 +14,7 @@ export async function submitQuestion(formData: FormData) {
   const content = formData.get('content') as string
   const userName = formData.get('user_name') as string || user?.email?.split('@')[0] || '匿名用户'
 
-  const headersList = await headers()
-  const realIp = headersList.get('x-forwarded-for')?.split(',')[0] || '127.0.0.1'
-  let ipLocation = '未知'
-  try {
-    const res = await fetch(`http://ip-api.com/json/${realIp}?lang=zh-CN`)
-    const data = await res.json()
-    if (data.status === 'success') ipLocation = data.city || data.regionName || '未知'
-  } catch (e) {}
+  const ipLocation = ''
 
   if (!title || !content) return { success: false, error: '请填写完整信息。' }
 
@@ -30,7 +22,7 @@ export async function submitQuestion(formData: FormData) {
     user_id: user.id, user_name: userName, title, content, ip_location: ipLocation,
     status: 'pending'
   })
-  
+
   if (error) return { success: false, error: error.message }
 
   try {
