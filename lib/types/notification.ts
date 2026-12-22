@@ -20,4 +20,6 @@ export interface Notification {
   link: string | null;
   is_read: boolean;
   created_at: string;
+  actor_count?: number;
+  actor_ids?: string[];
 }

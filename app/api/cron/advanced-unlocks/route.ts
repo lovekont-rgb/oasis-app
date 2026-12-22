@@ -3,7 +3,6 @@ import { connection } from 'next/server'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 
 export async function GET(request: Request) {
-  // 确保这个接口只在运行时执行，不在构建时运行
   await connection()
 
   const secret = process.env.CRON_SECRET
@@ -24,11 +23,21 @@ export async function GET(request: Request) {
   }
 
   const supabase = createSupabaseClient(supabaseUrl, supabaseKey)
-  const { data, error } = await supabase.rpc('sync_all_advanced_unlocks')
 
+  const { data: processed, error } = await supabase.rpc('sync_all_advanced_unlocks')
   if (error) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 })
   }
 
-  return NextResponse.json({ success: true, processed: data })
+  let deletedNotifications = 0
+  try {
+    const { data: cleaned } = await supabase.rpc('cleanup_old_notifications')
+    deletedNotifications = (cleaned as number) || 0
+  } catch {}
+
+  return NextResponse.json({
+    success: true,
+    processed,
+    deletedNotifications,
+  })
 }

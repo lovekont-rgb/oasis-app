@@ -114,6 +114,7 @@ export default function NotificationBell() {
               items.map((n) => {
                 const verb = n.sub_type ? OPERATOR_VERBS[n.sub_type] : undefined;
                 const showActor = !!(n.actor && verb);
+                const countLabel = (n.actor_count || 1) > 1 ? ` 等 ${n.actor_count} 人` : '';
                 return (
                   <button
                     key={n.id}
@@ -149,7 +150,7 @@ export default function NotificationBell() {
                             </span>
                           )}
                           <span className={styles.actorName}>
-                            {n.actor.username || '匿名用户'}
+                            {n.actor.username || '匿名用户'}{countLabel}
                           </span>
                           <span className={styles.actorVerb}>{verb}</span>
                         </span>
