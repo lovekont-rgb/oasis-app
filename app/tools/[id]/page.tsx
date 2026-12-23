@@ -30,6 +30,7 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
   const steps = Array.isArray(tool.usage_steps) ? tool.usage_steps : []
   const tips = Array.isArray(tool.tips) ? tool.tips : []
   const platforms = Array.isArray(tool.platforms) ? tool.platforms : []
+  const tags = Array.isArray(tool.tags) ? tool.tags : []
   const difficulty = tool.difficulty || '入门'
 
   return (
@@ -67,6 +68,28 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
               🎯 {difficulty}
             </span>
           </div>
+
+          {tags.length > 0 && (
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '14px' }}>
+              {tags.map((tag: string, i: number) => (
+                <Link
+                  key={i}
+                  href={`/search?q=${encodeURIComponent(tag)}`}
+                  style={{
+                    fontSize: '12px',
+                    padding: '4px 12px',
+                    borderRadius: '100px',
+                    background: 'rgba(255,255,255,0.05)',
+                    border: '1px solid var(--border-subtle)',
+                    color: 'var(--text-secondary)',
+                    textDecoration: 'none',
+                  }}
+                >
+                  # {tag}
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="tool-action-wrapper">

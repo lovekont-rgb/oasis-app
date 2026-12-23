@@ -3,8 +3,8 @@ import { createClient } from '@/lib/supabase/server'
 
 export const instant = false
 
-function highlightText(text: string, query: string) {
-  if (!text || !query) return text
+function highlightText(text: string | null | undefined, query: string) {
+  if (!text || !query) return text || ''
   const parts = text.split(new RegExp(`(${query})`, 'gi'))
   return parts.map((part, i) =>
     part.toLowerCase() === query.toLowerCase()
@@ -19,18 +19,40 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   const supabase = await createClient()
 
+  // ===== 无关键词：热门标签大厅 =====
   if (!query) {
-    const [{ data: promptTags }, { data: toolTags }, { data: portfolioTags }] = await Promise.all([
+    const [
+      { data: promptTags },
+      { data: toolTags },
+      { data: portfolioTags },
+      { data: courseChips },
+      { data: profileSkills },
+    ] = await Promise.all([
       supabase.from('prompt_library').select('tags').not('tags', 'is', null).limit(500),
       supabase.from('tools').select('tags').not('tags', 'is', null).limit(200),
-      supabase.from('portfolios').select('tags').not('tags', 'is', null).eq('status', 'approved').limit(200)
+      supabase.from('portfolios').select('tags').not('tags', 'is', null).eq('status', 'approved').limit(200),
+      supabase.from('courses').select('chips').not('chips', 'is', null).eq('status', 'approved').limit(200),
+      supabase.from('profiles').select('skills').not('skills', 'is', null).limit(300),
     ])
 
     const tagCounts: Record<string, number> = {}
-    const processTags = (data: any[]) => data?.forEach(d => d.tags?.forEach((t: string) => { tagCounts[t] = (tagCounts[t] || 0) + 1 }))
-    processTags(promptTags || []); processTags(toolTags || []); processTags(portfolioTags || [])
+    const processArrayField = (data: any[] | null, field: string) => {
+      data?.forEach((d: any) => {
+        d?.[field]?.forEach((t: string) => {
+          const clean = String(t || '').trim()
+          if (!clean) return
+          tagCounts[clean] = (tagCounts[clean] || 0) + 1
+        })
+      })
+    }
 
-    const hotTags = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 30)
+    processArrayField(promptTags, 'tags')
+    processArrayField(toolTags, 'tags')
+    processArrayField(portfolioTags, 'tags')
+    processArrayField(courseChips, 'chips')
+    processArrayField(profileSkills, 'skills')
+
+    const hotTags = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 40)
 
     return (
       <main className="page-container" style={{ minHeight: '70vh', paddingTop: '100px' }}>
@@ -42,69 +64,120 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           <h2 style={{ fontSize: '1.2rem', fontWeight: 'bold', marginBottom: '24px', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
             全站热门标签
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
-            {hotTags.map(([tag, count], i) => (
-              <Link
-                key={tag}
-                href={`/search?q=${encodeURIComponent(tag)}`}
-                style={{
-                  padding: '8px 16px', borderRadius: '100px', background: 'rgba(0, 212, 255, 0.05)', border: '1px solid var(--border-subtle)',
-                  display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none', transition: 'all 0.2s',
-                  fontSize: i < 5 ? '15px' : '13px',
-                  color: i < 5 ? 'var(--cyan)' : 'var(--text-secondary)',
-                  fontWeight: i < 5 ? 'bold' : 'normal'
-                }}
-              >
-                # {tag} <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>({count})</span>
-              </Link>
-            ))}
-          </div>
+          {hotTags.length === 0 ? (
+            <p style={{ color: 'var(--text-dim)' }}>暂无热门标签。</p>
+          ) : (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+              {hotTags.map(([tag, count], i) => (
+                <Link
+                  key={tag}
+                  href={`/search?q=${encodeURIComponent(tag)}`}
+                  style={{
+                    padding: '8px 16px',
+                    borderRadius: '100px',
+                    background: 'rgba(0, 212, 255, 0.05)',
+                    border: '1px solid var(--border-subtle)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    textDecoration: 'none',
+                    transition: 'all 0.2s',
+                    fontSize: i < 5 ? '15px' : '13px',
+                    color: i < 5 ? 'var(--cyan)' : 'var(--text-secondary)',
+                    fontWeight: i < 5 ? 'bold' : 'normal',
+                  }}
+                >
+                  # {tag} <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>({count})</span>
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
       </main>
     )
   }
 
+  // ===== 有关键词：搜索各模块 =====
   const searchPattern = `%${query}%`
   const queryLower = query.toLowerCase()
 
-  const [{ data: courses }, { data: projects }, { data: rawTools }, { data: rawPrompts }, { data: rawPortfolios }] = await Promise.all([
+  const [
+    { data: rawCourses },
+    { data: projects },
+    { data: rawTools },
+    { data: rawPrompts },
+    { data: rawPortfolios },
+    { data: questions },
+    { data: rawUsers },
+  ] = await Promise.all([
     supabase
       .from('courses')
-      .select('*')
+      .select('id, title, description, chips, icon, access_level')
       .eq('status', 'approved')
       .or(`title.ilike.${searchPattern},description.ilike.${searchPattern}`),
-    supabase.from('project_items').select('*').or(`title.ilike.${searchPattern},description.ilike.${searchPattern}`),
-    supabase.from('tools').select('*').or(`name.ilike.${searchPattern},description.ilike.${searchPattern}`),
-    supabase.from('prompt_library').select('*').or(`title.ilike.${searchPattern},content.ilike.${searchPattern}`),
-    supabase.from('portfolios').select('*').eq('status', 'approved').or(`title.ilike.${searchPattern},content.ilike.${searchPattern}`)
+    supabase
+      .from('project_items')
+      .select('*')
+      .or(`title.ilike.${searchPattern},description.ilike.${searchPattern}`),
+    supabase
+      .from('tools')
+      .select('*')
+      .or(`name.ilike.${searchPattern},description.ilike.${searchPattern}`),
+    supabase
+      .from('prompt_library')
+      .select('*')
+      .or(`title.ilike.${searchPattern},content.ilike.${searchPattern}`),
+    supabase
+      .from('portfolios')
+      .select('*')
+      .eq('status', 'approved')
+      .or(`title.ilike.${searchPattern},content.ilike.${searchPattern}`),
+    supabase
+      .from('community_questions')
+      .select('id, title, content, user_name, created_at, admin_reply')
+      .eq('status', 'approved')
+      .or(`title.ilike.${searchPattern},content.ilike.${searchPattern}`),
+    supabase
+      .from('profiles')
+      .select('id, username, avatar_url, bio, skills, role')
+      .or(`username.ilike.${searchPattern},bio.ilike.${searchPattern}`),
   ])
 
-  const matchTags = (items: any[], tagsField: string) => {
-    return items?.filter(item => item[tagsField]?.some((t: string) => t.toLowerCase().includes(queryLower)))
+  const matchArrayField = (items: any[] | null, field: string) => {
+    return (items || []).filter((item: any) =>
+      item?.[field]?.some((t: string) => String(t || '').toLowerCase().includes(queryLower))
+    )
   }
 
-  const tagMatchedTools = matchTags(rawTools || [], 'tags')
-  const tagMatchedPrompts = matchTags(rawPrompts || [], 'tags')
-  const tagMatchedPortfolios = matchTags(rawPortfolios || [], 'tags')
-
-  const mergeData = (base: any[], extra: any[]) => {
+  const mergeData = (base: any[] | null, extra: any[]) => {
     const map = new Map()
-    base?.forEach(item => map.set(item.id, item))
-    extra?.forEach(item => map.set(item.id, item))
+    base?.forEach((item: any) => map.set(item.id, item))
+    extra?.forEach((item: any) => map.set(item.id, item))
     return Array.from(map.values())
   }
 
-  const tools = mergeData(rawTools || [], tagMatchedTools)
-  const prompts = mergeData(rawPrompts || [], tagMatchedPrompts)
-  const portfolios = mergeData(rawPortfolios || [], tagMatchedPortfolios)
+  const courses = mergeData(rawCourses, matchArrayField(rawCourses, 'chips'))
+  const tools = mergeData(rawTools, matchArrayField(rawTools, 'tags'))
+  const prompts = mergeData(rawPrompts, matchArrayField(rawPrompts, 'tags'))
+  const portfolios = mergeData(rawPortfolios, matchArrayField(rawPortfolios, 'tags'))
+  const users = mergeData(rawUsers, matchArrayField(rawUsers, 'skills'))
 
-  const totalResults = (courses?.length || 0) + (projects?.length || 0) + tools.length + prompts.length + portfolios.length
+  const totalResults =
+    courses.length +
+    (projects?.length || 0) +
+    tools.length +
+    prompts.length +
+    portfolios.length +
+    (questions?.length || 0) +
+    users.length
 
   const relatedTags = new Set<string>()
-  tools.forEach(t => t.tags?.forEach((tag: string) => relatedTags.add(tag)))
-  prompts.forEach(p => p.tags?.forEach((tag: string) => relatedTags.add(tag)))
-  portfolios.forEach(p => p.tags?.forEach((tag: string) => relatedTags.add(tag)))
-  const relatedTagsArray = Array.from(relatedTags).slice(0, 8)
+  courses.forEach((c: any) => c.chips?.forEach((tag: string) => relatedTags.add(tag)))
+  tools.forEach((t: any) => t.tags?.forEach((tag: string) => relatedTags.add(tag)))
+  prompts.forEach((p: any) => p.tags?.forEach((tag: string) => relatedTags.add(tag)))
+  portfolios.forEach((p: any) => p.tags?.forEach((tag: string) => relatedTags.add(tag)))
+  users.forEach((u: any) => u.skills?.forEach((tag: string) => relatedTags.add(tag)))
+  const relatedTagsArray = Array.from(relatedTags).slice(0, 10)
 
   return (
     <main className="page-container">
@@ -118,7 +191,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         <div style={{ marginBottom: '40px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
           <span style={{ fontSize: '14px', color: 'var(--text-dim)' }}>猜你想找：</span>
           {relatedTagsArray.map(tag => (
-            <Link key={tag} href={`/search?q=${encodeURIComponent(tag)}`} style={{ fontSize: '13px', color: 'var(--cyan)', padding: '4px 12px', borderRadius: '100px', border: '1px solid rgba(0,212,255,0.3)', textDecoration: 'none' }}>
+            <Link
+              key={tag}
+              href={`/search?q=${encodeURIComponent(tag)}`}
+              style={{ fontSize: '13px', color: 'var(--cyan)', padding: '4px 12px', borderRadius: '100px', border: '1px solid rgba(0,212,255,0.3)', textDecoration: 'none' }}
+            >
               # {tag}
             </Link>
           ))}
@@ -135,12 +212,43 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '40px' }}>
-        {courses && courses.length > 0 && (
+        {courses.length > 0 && (
           <section>
-            <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>🎓 课程模块 <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>({courses.length})</span></h2>
+            <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>
+              🎓 课程模块 <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>({courses.length})</span>
+            </h2>
             <div className="ui-grid-2">
-              {courses.map(item => (
+              {courses.map((item: any) => (
                 <Link key={item.id} href={`/modules/${item.id}`} className="ui-card" style={{ textDecoration: 'none', display: 'block' }}>
+                  <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: 'var(--text-primary)', marginBottom: '8px' }}>
+                    {item.icon} {highlightText(item.title, query)}
+                  </h3>
+                  <p style={{ fontSize: '13px', color: 'var(--text-dim)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    {highlightText(item.description, query)}
+                  </p>
+                  {item.chips?.length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+                      {item.chips.slice(0, 5).map((chip: string) => (
+                        <span key={chip} style={{ fontSize: 11, padding: '2px 8px', borderRadius: 100, border: '1px solid var(--border-subtle)', color: 'var(--text-dim)' }}>
+                          # {chip}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {projects && projects.length > 0 && (
+          <section>
+            <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>
+              💼 项目实战 <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>({projects.length})</span>
+            </h2>
+            <div className="ui-grid-2">
+              {projects.map((item: any) => (
+                <Link key={item.id} href={`/projects/${item.id}`} className="ui-card" style={{ textDecoration: 'none', display: 'block' }}>
                   <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: 'var(--text-primary)', marginBottom: '8px' }}>{highlightText(item.title, query)}</h3>
                   <p style={{ fontSize: '13px', color: 'var(--text-dim)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{highlightText(item.description, query)}</p>
                 </Link>
@@ -151,9 +259,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
         {tools.length > 0 && (
           <section>
-            <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>🛠️ 工具矩阵 <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>({tools.length})</span></h2>
+            <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>
+              🛠️ 工具矩阵 <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>({tools.length})</span>
+            </h2>
             <div className="ui-grid-3">
-              {tools.map(item => (
+              {tools.map((item: any) => (
                 <Link key={item.id} href={`/tools/${item.id}`} className="ui-card" style={{ textDecoration: 'none', display: 'block' }}>
                   <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: 'var(--text-primary)', marginBottom: '6px' }}>{highlightText(item.name, query)}</h3>
                   <p style={{ fontSize: '13px', color: 'var(--text-dim)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{highlightText(item.description, query)}</p>
@@ -165,9 +275,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
         {prompts.length > 0 && (
           <section>
-            <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>📐 提示词库 <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>({prompts.length})</span></h2>
+            <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>
+              📐 提示词库 <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>({prompts.length})</span>
+            </h2>
             <div className="ui-grid-2">
-              {prompts.map(item => (
+              {prompts.map((item: any) => (
                 <Link key={item.id} href="/prompt-library" className="ui-card" style={{ textDecoration: 'none', display: 'block' }}>
                   <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: 'var(--text-primary)', marginBottom: '8px' }}>{highlightText(item.title, query)}</h3>
                   <p style={{ fontSize: '13px', color: 'var(--text-dim)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{highlightText(item.content, query)}</p>
@@ -179,12 +291,71 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
         {portfolios.length > 0 && (
           <section>
-            <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>🎨 作品广场 <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>({portfolios.length})</span></h2>
+            <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>
+              🎨 作品广场 <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>({portfolios.length})</span>
+            </h2>
             <div className="ui-grid-2">
-              {portfolios.map(item => (
+              {portfolios.map((item: any) => (
                 <Link key={item.id} href={`/portfolio/${item.id}`} className="ui-card" style={{ textDecoration: 'none', display: 'block' }}>
                   <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: 'var(--text-primary)', marginBottom: '8px' }}>{highlightText(item.title, query)}</h3>
                   <p style={{ fontSize: '13px', color: 'var(--text-dim)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{highlightText(item.content, query)}</p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {questions && questions.length > 0 && (
+          <section>
+            <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>
+              💬 问答互助 <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>({questions.length})</span>
+            </h2>
+            <div className="ui-grid-2">
+              {questions.map((item: any) => (
+                <Link key={item.id} href={`/community/qa#q-${item.id}`} className="ui-card" style={{ textDecoration: 'none', display: 'block' }}>
+                  <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: 'var(--text-primary)', marginBottom: '8px' }}>{highlightText(item.title, query)}</h3>
+                  <p style={{ fontSize: '13px', color: 'var(--text-dim)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{highlightText(item.content, query)}</p>
+                  <p style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 8 }}>
+                    {item.user_name || '匿名用户'} · {new Date(item.created_at).toLocaleDateString()}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {users.length > 0 && (
+          <section>
+            <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>
+              👤 用户 <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>({users.length})</span>
+            </h2>
+            <div className="ui-grid-3">
+              {users.map((u: any) => (
+                <Link key={u.id} href={`/user/${u.id}`} className="ui-card" style={{ textDecoration: 'none', display: 'flex', gap: 12, alignItems: 'center' }}>
+                  <div style={{ width: 44, height: 44, borderRadius: '50%', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', overflow: 'hidden', display: 'grid', placeItems: 'center', color: '#fff', fontWeight: 700, flexShrink: 0 }}>
+                    {u.avatar_url ? (
+                      <img src={u.avatar_url} alt={u.username || ''} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : (
+                      (u.username || 'U').charAt(0).toUpperCase()
+                    )}
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
+                      {highlightText(u.username || '未命名用户', query)}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {highlightText(u.bio || '暂无简介', query)}
+                    </div>
+                    {u.skills?.length > 0 && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+                        {u.skills.slice(0, 3).map((skill: string) => (
+                          <span key={skill} style={{ fontSize: 10, padding: '1px 6px', borderRadius: 100, border: '1px solid var(--border-subtle)', color: 'var(--cyan)' }}>
+                            {skill}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </Link>
               ))}
             </div>
