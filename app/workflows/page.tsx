@@ -22,7 +22,7 @@ export default async function WorkflowsPage() {
     <main className="page-container">
       <div className="ui-badge"><span className="ui-badge-dot"></span>WORKFLOWS · 组合工作流</div>
       <h1 className="ui-title">
-        把工具串起来，做成一个 <span className="ui-title-gradient">能交付的流程</span>
+        把工具串起成 <span className="ui-title-gradient">可交付的流程</span>
       </h1>
       <p className="ui-subtitle">
         不是学单个工具，而是跟着步骤做出成片、方案或作品。每个工作流都写清楚：用哪些工具、每一步做什么、交付物是什么。

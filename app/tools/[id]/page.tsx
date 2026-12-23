@@ -11,12 +11,30 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
   const { data: tool } = await supabase.from('tools').select('*').eq('id', id).single()
   if (!tool) notFound()
 
-  const { data: relatedTools } = await supabase
-    .from('tools')
-    .select('id, name, description, pricing, difficulty')
-    .eq('category', tool.category)
-    .neq('id', id)
-    .limit(3)
+  const [{ data: relatedTools }, { data: workflowCandidates }] = await Promise.all([
+    supabase
+      .from('tools')
+      .select('id, name, description, pricing, difficulty')
+      .eq('category', tool.category)
+      .neq('id', id)
+      .limit(3),
+    supabase
+      .from('workflows')
+      .select('id, title, summary, deliverable, difficulty, cover_icon, steps')
+      .eq('status', 'published'),
+  ])
+
+  const relatedWorkflows = (workflowCandidates || [])
+    .filter((w: any) =>
+      Array.isArray(w.steps) &&
+      w.steps.some((s: any) => {
+        if (!s) return false
+        if (s.tool_id != null && Number(s.tool_id) === Number(tool.id)) return true
+        if (s.tool_name && s.tool_name === tool.name) return true
+        return false
+      })
+    )
+    .slice(0, 3)
 
   const catMap: Record<string, string> = {
     text: '文本生成', image: '图像生成', video: '视频生成',
@@ -238,6 +256,31 @@ export default async function ToolDetailPage({ params }: { params: Promise<{ id:
 
         </div>
       </div>
+
+      {relatedWorkflows.length > 0 && (
+        <div style={{ marginTop: '80px', borderTop: '1px solid var(--border-subtle)', paddingTop: '40px' }}>
+          <h2 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '24px', color: 'var(--text-primary)' }}>🧭 包含本工具的实战工作流</h2>
+          <div className="ui-grid-3">
+            {relatedWorkflows.map((wf: any) => (
+              <Link key={wf.id} href={`/workflows/${wf.id}`} style={{ textDecoration: 'none' }}>
+                <div className="ui-card" style={{ padding: '24px', height: '100%', transition: 'all 0.3s' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <span style={{ fontSize: 24 }}>{wf.cover_icon || '🎬'}</span>
+                    <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 100, border: '1px solid rgba(0,212,255,0.3)', color: 'var(--cyan)' }}>
+                      {wf.difficulty || '入门'}
+                    </span>
+                  </div>
+                  <h3 style={{ fontSize: '1.15rem', fontWeight: 'bold', color: 'var(--text-primary)', marginBottom: '8px' }}>{wf.title}</h3>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: '14px', marginBottom: '16px', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    {wf.summary || '组合工作流实战指南'}
+                  </p>
+                  <span style={{ fontSize: '12px', color: 'var(--cyan)' }}>查看完整流程 →</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       {relatedTools && relatedTools.length > 0 && (
         <div style={{ marginTop: '80px', borderTop: '1px solid var(--border-subtle)', paddingTop: '40px' }}>

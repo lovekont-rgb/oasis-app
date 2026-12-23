@@ -54,6 +54,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <Link href="/admin/tools" className={styles.menuItem}>🛠️ 工具矩阵</Link>
           <Link href="/admin/course-groups" className={styles.menuItem}>🗂️ 课程大模块管理</Link>
           <Link href="/admin/courses" className={styles.menuItem}>🎓 课程与资源</Link>
+          <Link href="/admin/workflows" className={styles.menuItem}>🧭 组合工作流</Link>
           <Link href="/admin/projects" className={styles.menuItem}>💼 项目实战</Link>
           <Link href="/admin/community" className={styles.menuItem}>🌐 社区管理</Link>
 
