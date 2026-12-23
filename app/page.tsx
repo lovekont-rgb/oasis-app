@@ -198,7 +198,7 @@ export default async function Home() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
             <div>
               <div className="ui-badge"><span className="ui-badge-dot"></span>WORKFLOWS · 组合工作流</div>
-              <h2 className="ui-title">把工具串成一个 <span className="ui-title-gradient">可交付的流程</span></h2>
+              <h2 className="ui-title">把工具串成 <span className="ui-title-gradient">可交付的流程</span></h2>
               <p className="ui-subtitle">不是学单个工具，而是跟着步骤做出成片、方案或作品。</p>
             </div>
             <Link href="/workflows" style={{ color: 'var(--cyan)', fontSize: 14, whiteSpace: 'nowrap', textDecoration: 'none' }}>

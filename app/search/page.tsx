@@ -27,12 +27,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       { data: portfolioTags },
       { data: courseChips },
       { data: profileSkills },
+      { data: workflowTags },
     ] = await Promise.all([
       supabase.from('prompt_library').select('tags').not('tags', 'is', null).limit(500),
       supabase.from('tools').select('tags').not('tags', 'is', null).limit(200),
       supabase.from('portfolios').select('tags').not('tags', 'is', null).eq('status', 'approved').limit(200),
       supabase.from('courses').select('chips').not('chips', 'is', null).eq('status', 'approved').limit(200),
       supabase.from('profiles').select('skills').not('skills', 'is', null).limit(300),
+      supabase.from('workflows').select('tags').eq('status', 'published').limit(200),
     ])
 
     const tagCounts: Record<string, number> = {}
@@ -51,6 +53,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     processArrayField(portfolioTags, 'tags')
     processArrayField(courseChips, 'chips')
     processArrayField(profileSkills, 'skills')
+    processArrayField(workflowTags, 'tags')
 
     const hotTags = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 40)
 
@@ -109,6 +112,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     { data: rawPortfolios },
     { data: questions },
     { data: rawUsers },
+    { data: rawWorkflows },
   ] = await Promise.all([
     supabase
       .from('courses')
@@ -141,6 +145,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       .from('profiles')
       .select('id, username, avatar_url, bio, skills, role')
       .or(`username.ilike.${searchPattern},bio.ilike.${searchPattern}`),
+    supabase
+      .from('workflows')
+      .select('id, title, summary, deliverable, difficulty, cover_icon, tags, steps')
+      .eq('status', 'published')
+      .or(`title.ilike.${searchPattern},summary.ilike.${searchPattern},deliverable.ilike.${searchPattern}`),
   ])
 
   const matchArrayField = (items: any[] | null, field: string) => {
@@ -161,9 +170,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const prompts = mergeData(rawPrompts, matchArrayField(rawPrompts, 'tags'))
   const portfolios = mergeData(rawPortfolios, matchArrayField(rawPortfolios, 'tags'))
   const users = mergeData(rawUsers, matchArrayField(rawUsers, 'skills'))
+  const workflows = mergeData(rawWorkflows, matchArrayField(rawWorkflows, 'tags'))
 
   const totalResults =
     courses.length +
+    workflows.length +
     (projects?.length || 0) +
     tools.length +
     prompts.length +
@@ -173,6 +184,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   const relatedTags = new Set<string>()
   courses.forEach((c: any) => c.chips?.forEach((tag: string) => relatedTags.add(tag)))
+  workflows.forEach((w: any) => w.tags?.forEach((tag: string) => relatedTags.add(tag)))
   tools.forEach((t: any) => t.tags?.forEach((tag: string) => relatedTags.add(tag)))
   prompts.forEach((p: any) => p.tags?.forEach((tag: string) => relatedTags.add(tag)))
   portfolios.forEach((p: any) => p.tags?.forEach((tag: string) => relatedTags.add(tag)))
@@ -237,6 +249,49 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                   )}
                 </Link>
               ))}
+            </div>
+          </section>
+        )}
+
+        {workflows.length > 0 && (
+          <section>
+            <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>
+              🧭 组合工作流 <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>({workflows.length})</span>
+            </h2>
+            <div className="ui-grid-3">
+              {workflows.map((item: any) => {
+                const steps = Array.isArray(item.steps) ? item.steps : []
+                const toolChain = Array.from(new Set(steps.map((s: any) => s?.tool_name).filter(Boolean)))
+                return (
+                  <Link key={item.id} href={`/workflows/${item.id}`} className="ui-card" style={{ textDecoration: 'none', display: 'flex', flexDirection: 'column' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                      <span style={{ fontSize: 24 }}>{item.cover_icon || '🎬'}</span>
+                      <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 100, border: '1px solid rgba(0,212,255,0.3)', color: 'var(--cyan)' }}>
+                        {item.difficulty || '入门'}
+                      </span>
+                    </div>
+                    <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: 'var(--text-primary)', marginBottom: '8px' }}>
+                      {highlightText(item.title, query)}
+                    </h3>
+                    <p style={{ fontSize: '13px', color: 'var(--text-dim)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', marginBottom: 12 }}>
+                      {highlightText(item.summary, query)}
+                    </p>
+                    {toolChain.length > 0 && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginBottom: 10 }}>
+                        {toolChain.slice(0, 4).map((t: string, i: number) => (
+                          <span key={t} style={{ display: 'flex', alignItems: 'center' }}>
+                            {i > 0 && <span style={{ color: 'var(--text-dim)', fontSize: 12, margin: '0 2px' }}>→</span>}
+                            <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 100, background: 'rgba(123,97,255,0.1)', border: '1px solid rgba(123,97,255,0.3)', color: 'var(--violet)' }}>
+                              {t}
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <span style={{ fontSize: '12px', color: 'var(--cyan)', marginTop: 'auto' }}>查看完整流程 →</span>
+                  </Link>
+                )
+              })}
             </div>
           </section>
         )}
