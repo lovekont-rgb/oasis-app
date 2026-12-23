@@ -32,9 +32,19 @@ export default function PortfolioClient({
   const [projectId, setProjectId] = useState('')
   const [isPublic, setIsPublic] = useState(true)
 
+  const [pendingFile, setPendingFile] = useState<File | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState(0)
+
   const projectMap: Record<string, string> = {}
   for (const p of initialProjects || []) {
     projectMap[String(p.id)] = p.title
+  }
+
+  const resetUploadState = () => {
+    setPendingFile(null)
+    setUploading(false)
+    setUploadProgress(0)
   }
 
   const openNewModal = () => {
@@ -46,6 +56,7 @@ export default function PortfolioClient({
     setFileType('')
     setProjectId(initialProjectId || '')
     setIsPublic(true)
+    resetUploadState()
     setIsModalOpen(true)
   }
 
@@ -58,6 +69,7 @@ export default function PortfolioClient({
     setFileType(item.file_type || '')
     setProjectId(item.project_id ? String(item.project_id) : '')
     setIsPublic(item.is_public !== false)
+    resetUploadState()
     setIsModalOpen(true)
   }
 
@@ -72,28 +84,105 @@ export default function PortfolioClient({
     }
   }
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-    if (file.size > 50 * 1024 * 1024) return toast.error('文件不能超过 50MB')
-    setLoading(true)
-    const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${file.name.split('.').pop()}`
-    const { error } = await supabase.storage.from('portfolio-files').upload(fileName, file)
-    if (!error) {
+    if (file.size > 50 * 1024 * 1024) {
+      toast.error('文件不能超过 50MB')
+      return
+    }
+    setPendingFile(file)
+    setFileUrl('')
+    setUploadProgress(0)
+  }
+
+  const handleConfirmUpload = async () => {
+    const file = pendingFile
+    if (!file) return
+
+    setUploading(true)
+    setUploadProgress(0)
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.access_token) {
+        toast.error('登录状态已失效，请重新登录')
+        setUploading(false)
+        return
+      }
+
+      const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '')
+      const anonKey =
+        process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+        ''
+
+      if (!supabaseUrl) {
+        toast.error('缺少 Supabase 地址配置')
+        setUploading(false)
+        return
+      }
+
+      const ext = file.name.split('.').pop() || 'bin'
+      const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${ext}`
+      const encodedName = encodeURIComponent(fileName)
+      const uploadUrl = `${supabaseUrl}/storage/v1/object/portfolio-files/${encodedName}`
+
+      await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest()
+        xhr.open('POST', uploadUrl, true)
+        xhr.setRequestHeader('Authorization', `Bearer ${session.access_token}`)
+        if (anonKey) xhr.setRequestHeader('apikey', anonKey)
+        xhr.setRequestHeader('x-upsert', 'true')
+        xhr.setRequestHeader('cache-control', '3600')
+        xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream')
+        xhr.timeout = 10 * 60 * 1000
+
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable) {
+            const percent = Math.round((ev.loaded / ev.total) * 100)
+            setUploadProgress(percent)
+          }
+        }
+
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve()
+          } else {
+            let msg = `上传失败 (${xhr.status})`
+            try {
+              const json = JSON.parse(xhr.responseText)
+              if (json?.message) msg = json.message
+            } catch {}
+            reject(new Error(msg))
+          }
+        }
+
+        xhr.onerror = () => reject(new Error('网络异常，上传失败'))
+        xhr.ontimeout = () => reject(new Error('上传超时，请检查网络后重试'))
+        xhr.send(file)
+      })
+
       const { data } = supabase.storage.from('portfolio-files').getPublicUrl(fileName)
       setFileUrl(data.publicUrl)
       setFileType(file.type.includes('pdf') ? 'pdf' : 'video')
+      setPendingFile(null)
+      setUploadProgress(100)
       toast.success('文件上传成功')
-    } else {
-      toast.error('文件上传失败：' + error.message)
+    } catch (err: any) {
+      toast.error(err?.message || '文件上传失败')
+      setUploadProgress(0)
     }
-    setLoading(false)
+
+    setUploading(false)
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!fileUrl) return toast.warning('请先上传文件')
+    if (uploading) return toast.warning('文件正在上传中，请稍候')
     setLoading(true)
+
     const payload = {
       title,
       category,
@@ -104,9 +193,11 @@ export default function PortfolioClient({
       is_public: isPublic,
       cover_url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=800&auto=format&fit=crop',
     }
+
     const res = editingId
       ? await updateMyPortfolio(editingId, payload)
       : await createMyPortfolio({ ...payload, author_name: userEmail.split('@')[0] })
+
     setLoading(false)
 
     if (res.success) {
@@ -201,9 +292,44 @@ export default function PortfolioClient({
 
               <div style={{ border: '1px dashed var(--cyan)', padding: '20px', borderRadius: '8px', background: 'rgba(0,212,255,0.05)' }}>
                 <label style={{ display: 'block', marginBottom: '8px', color: 'var(--cyan)', fontWeight: 'bold', fontSize: '14px' }}>上传源文件</label>
-                <input type="file" accept=".pdf,video/mp4" onChange={handleFileUpload} style={{ fontSize: '14px', color: 'var(--text-secondary)' }} />
-                {loading && <span style={{ marginLeft: '12px', color: 'var(--warn)' }}>正在处理...</span>}
-                {fileUrl && !loading && <span style={{ marginLeft: '12px', color: 'var(--green)' }}>✓ 文件已就绪</span>}
+                <input
+                  type="file"
+                  accept=".pdf,video/mp4"
+                  onChange={handleFileSelect}
+                  disabled={uploading}
+                  style={{ fontSize: '14px', color: 'var(--text-secondary)' }}
+                />
+
+                <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  {pendingFile && !uploading && !fileUrl && (
+                    <>
+                      <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{pendingFile.name}</span>
+                      <button
+                        type="button"
+                        onClick={handleConfirmUpload}
+                        style={{ padding: '6px 14px', borderRadius: 6, border: 'none', background: 'var(--cyan)', color: '#05070d', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}
+                      >
+                        确认上传
+                      </button>
+                    </>
+                  )}
+
+                  {uploading && (
+                    <div style={{ flex: 1, minWidth: 180 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--warn)', marginBottom: 4 }}>
+                        <span>上传中...</span>
+                        <span>{uploadProgress}%</span>
+                      </div>
+                      <div style={{ width: '100%', height: 6, background: 'var(--border-subtle)', borderRadius: 100, overflow: 'hidden' }}>
+                        <div style={{ width: `${uploadProgress}%`, height: '100%', background: 'var(--cyan)', transition: 'width 0.2s' }} />
+                      </div>
+                    </div>
+                  )}
+
+                  {fileUrl && !uploading && (
+                    <span style={{ fontSize: 12, color: 'var(--green)' }}>✓ 文件已就绪</span>
+                  )}
+                </div>
               </div>
 
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '13px', color: 'var(--text-secondary)', cursor: 'pointer' }}>
@@ -211,7 +337,24 @@ export default function PortfolioClient({
                 仅作为实战记录不公开（不在作品广场展示）
               </label>
 
-              <button type="submit" disabled={loading} style={{ padding: '14px', background: 'var(--cyan)', color: '#05070d', borderRadius: '8px', fontWeight: 'bold', fontSize: '16px', border: 'none', cursor: 'pointer', marginTop: '8px' }}>确认提交</button>
+              <button
+                type="submit"
+                disabled={loading || uploading}
+                style={{
+                  padding: '14px',
+                  background: 'var(--cyan)',
+                  color: '#05070d',
+                  borderRadius: '8px',
+                  fontWeight: 'bold',
+                  fontSize: '16px',
+                  border: 'none',
+                  cursor: loading || uploading ? 'not-allowed' : 'pointer',
+                  marginTop: '8px',
+                  opacity: loading || uploading ? 0.6 : 1,
+                }}
+              >
+                {loading ? '提交中...' : '确认提交'}
+              </button>
             </form>
           </div>
         </div>
