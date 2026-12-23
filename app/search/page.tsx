@@ -260,8 +260,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             </h2>
             <div className="ui-grid-3">
               {workflows.map((item: any) => {
-                const steps = Array.isArray(item.steps) ? item.steps : []
-                const toolChain = Array.from(new Set(steps.map((s: any) => s?.tool_name).filter(Boolean)))
+                const steps: any[] = Array.isArray(item.steps) ? item.steps : []
+                const toolChain: string[] = Array.from(
+                  new Set<string>(
+                    steps
+                      .map((s: any) => (s?.tool_name ? String(s.tool_name) : ''))
+                      .filter(Boolean)
+                  )
+                )
                 return (
                   <Link key={item.id} href={`/workflows/${item.id}`} className="ui-card" style={{ textDecoration: 'none', display: 'flex', flexDirection: 'column' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
@@ -278,7 +284,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                     </p>
                     {toolChain.length > 0 && (
                       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginBottom: 10 }}>
-                        {toolChain.slice(0, 4).map((t: string, i: number) => (
+                        {toolChain.slice(0, 4).map((t, i) => (
                           <span key={t} style={{ display: 'flex', alignItems: 'center' }}>
                             {i > 0 && <span style={{ color: 'var(--text-dim)', fontSize: 12, margin: '0 2px' }}>→</span>}
                             <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 100, background: 'rgba(123,97,255,0.1)', border: '1px solid rgba(123,97,255,0.3)', color: 'var(--violet)' }}>

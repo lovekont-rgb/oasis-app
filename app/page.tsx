@@ -66,10 +66,14 @@ export default async function Home() {
   })
 
   const featuredWorkflows = (workflows || []).map((w: any) => {
-    const steps = Array.isArray(w.steps) ? w.steps : []
-    const toolChain = Array.from(new Set(
-      steps.map((s: any) => s?.tool_name).filter(Boolean)
-    ))
+    const steps: any[] = Array.isArray(w.steps) ? w.steps : []
+    const toolChain: string[] = Array.from(
+      new Set<string>(
+        steps
+          .map((s: any) => (s?.tool_name ? String(s.tool_name) : ''))
+          .filter(Boolean)
+      )
+    )
     return { ...w, toolChain }
   })
 
@@ -195,16 +199,12 @@ export default async function Home() {
       {/* 3.5 组合工作流 */}
       {featuredWorkflows.length > 0 && (
         <section style={{ marginTop: '80px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
-            <div>
-              <div className="ui-badge"><span className="ui-badge-dot"></span>WORKFLOWS · 组合工作流</div>
-              <h2 className="ui-title">把工具串成 <span className="ui-title-gradient">可交付的流程</span></h2>
-              <p className="ui-subtitle">不是学单个工具，而是跟着步骤做出成片、方案或作品。</p>
-            </div>
-            <Link href="/workflows" style={{ color: 'var(--cyan)', fontSize: 14, whiteSpace: 'nowrap', textDecoration: 'none' }}>
-              查看全部工作流 →
-            </Link>
-          </div>
+          <div className="ui-badge"><span className="ui-badge-dot"></span>WORKFLOWS · 组合工作流</div>
+          <h2 className="ui-title">把工具串成 <span className="ui-title-gradient">可交付流程</span></h2>
+          <p className="ui-subtitle">
+            不是学单个工具，而是跟着步骤做出成片、方案或作品。{' '}
+            <Link href="/workflows" style={{ color: 'var(--cyan)' }}>查看全部工作流 →</Link>
+          </p>
 
           <div className="ui-grid-3">
             {featuredWorkflows.map((w: any) => (
