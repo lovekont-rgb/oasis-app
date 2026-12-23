@@ -8,6 +8,31 @@ import { createClient } from '@/lib/supabase/client'
 import { deleteMyPortfolio, createMyPortfolio, updateMyPortfolio } from './actions'
 import { toast } from '@/app/components/Toast'
 
+function formatRelativeDate(dateStr?: string | null) {
+  if (!dateStr) return '未知时间'
+  const target = new Date(dateStr)
+  if (isNaN(target.getTime())) return '未知时间'
+
+  const now = new Date()
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  const startOfTarget = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime()
+
+  const diffMs = now.getTime() - target.getTime()
+  if (diffMs < 0) return '今天'
+
+  const dayDiff = Math.floor((startOfToday - startOfTarget) / (24 * 60 * 60 * 1000))
+
+  if (dayDiff <= 0) return '今天'
+  if (dayDiff === 1) return '昨天'
+  if (dayDiff < 30) return `${dayDiff}天前`
+  if (dayDiff < 365) {
+    const monthDiff = Math.floor(dayDiff / 30)
+    return `${Math.max(1, monthDiff)}个月前`
+  }
+  const yearDiff = Math.floor(dayDiff / 365)
+  return `${Math.max(1, yearDiff)}年前`
+}
+
 export default function PortfolioClient({
   initialData,
   userEmail,
@@ -244,6 +269,12 @@ export default function PortfolioClient({
                     {item.is_public === false && (
                       <span style={{ color: 'var(--warn)' }}>🔒 仅实战记录不公开</span>
                     )}
+                    <span
+                      style={{ color: 'var(--text-dim)' }}
+                      title={item.created_at ? new Date(item.created_at).toLocaleString('zh-CN') : ''}
+                    >
+                      🕒 发布于 {formatRelativeDate(item.created_at)}
+                    </span>
                   </div>
                   {item.status === 'rejected' && item.reject_reason && (
                     <p style={{ fontSize: '11px', color: '#ff4444', marginTop: '8px', padding: '8px', background: 'rgba(255,68,68,0.05)', borderRadius: '4px' }}>驳回理由：{item.reject_reason}</p>
