@@ -35,7 +35,6 @@ export default function DetailInteraction({
   const [interacts, setInteracts] = useState(() => {
     const map = { liked: false, disliked: false, collected: false };
     (userInteracts || []).forEach((i) => {
-      if (i.user_id && currentUser?.id && i.user_id !== currentUser.id) return;
       if (i.type === 'like') map.liked = true;
       if (i.type === 'dislike') map.disliked = true;
       if (i.type === 'collect') map.collected = true;
@@ -43,7 +42,6 @@ export default function DetailInteraction({
     return map;
   });
 
-  // 刷新当前用户互动状态与作品计数
   const refreshState = async () => {
     const [{ data: rows }, { data: item }] = await Promise.all([
       currentUser
@@ -89,66 +87,24 @@ export default function DetailInteraction({
     setSaving(type);
 
     try {
-      const { data: existing, error: existingErr } = await supabase
-        .from('portfolio_interactions')
-        .select('id, type')
-        .eq('portfolio_id', portfolioId)
-        .eq('user_id', currentUser.id);
+      const { data, error } = await supabase.rpc('toggle_portfolio_interaction', {
+        p_portfolio_id: portfolioId,
+        p_type: type,
+      });
 
-      if (existingErr) {
-        toast.error('读取互动状态失败：' + existingErr.message);
-        setSaving(null);
-        return;
+      if (error) {
+        toast.error('操作失败：' + error.message);
+      } else if (data) {
+        setLikes(Number(data.likes_count) || 0);
+        setDislikes(Number(data.dislikes_count) || 0);
+        setCollects(Number(data.collects_count) || 0);
+        setInteracts((prev) => ({
+          ...prev,
+          liked: type === 'like' ? !!data.active : type === 'dislike' ? false : prev.liked,
+          disliked: type === 'dislike' ? !!data.active : type === 'like' ? false : prev.disliked,
+          collected: type === 'collect' ? !!data.active : prev.collected,
+        }));
       }
-
-      const rows = existing || [];
-      const active = rows.some((r: any) => r.type === type);
-
-      if (active) {
-        // 取消自己的该类互动
-        const { error } = await supabase
-          .from('portfolio_interactions')
-          .delete()
-          .eq('portfolio_id', portfolioId)
-          .eq('user_id', currentUser.id)
-          .eq('type', type);
-        if (error) {
-          toast.error('操作失败：' + error.message);
-          setSaving(null);
-          await refreshState();
-          return;
-        }
-      } else {
-        // 点赞和踩互斥：先删掉自己的相反操作
-        if (type === 'like' || type === 'dislike') {
-          const opposite = type === 'like' ? 'dislike' : 'like';
-          const { error: delErr } = await supabase
-            .from('portfolio_interactions')
-            .delete()
-            .eq('portfolio_id', portfolioId)
-            .eq('user_id', currentUser.id)
-            .eq('type', opposite);
-          if (delErr) {
-            toast.error('操作失败：' + delErr.message);
-            setSaving(null);
-            await refreshState();
-            return;
-          }
-        }
-
-        const { error } = await supabase.from('portfolio_interactions').insert({
-          portfolio_id: portfolioId,
-          user_id: currentUser.id,
-          type,
-        });
-        if (error) {
-          toast.error('操作失败：' + error.message);
-          setSaving(null);
-          await refreshState();
-          return;
-        }
-      }
-
       await refreshState();
       router.refresh();
     } catch (err: any) {
