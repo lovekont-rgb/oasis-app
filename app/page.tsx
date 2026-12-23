@@ -3,42 +3,43 @@ import styles from './index.module.css'
 import { createClient } from '@/lib/supabase/server'
 import CountUp from './CountUp'
 
-// 读数据库的页面必须加这个
 export const instant = false
 
 export default async function Home() {
   const supabase = await createClient()
 
-  // 【修复】：将名字改成和数据库完全一致的“即梦 AI”和“可灵 AI”
   const targetToolNames = [
-    'ChatGPT', 'Claude', 'Gemini', 'Kimi', 
-    '文心一言', '通义千问', '豆包', '智谱清言', 
+    'ChatGPT', 'Claude', 'Gemini', 'Kimi',
+    '文心一言', '通义千问', '豆包', '智谱清言',
     '即梦 AI', '可灵 AI', 'ComfyUI', '夸克'
   ]
 
-  // 并发查询所需数据
   const [
     { count: dbCourses },
     { count: dbToolsCount },
     { count: dbUsers },
     { data: paths },
-    { data: featuredToolsData }
+    { data: featuredToolsData },
+    { data: workflows },
   ] = await Promise.all([
     supabase.from('courses').select('*', { count: 'exact', head: true }),
-    supabase.from('tools').select('*', { count: 'exact', head: true }), 
+    supabase.from('tools').select('*', { count: 'exact', head: true }),
     supabase.from('profiles').select('*', { count: 'exact', head: true }),
     supabase.from('learning_paths').select('*').order('sort_order', { ascending: true }).limit(6),
-    // 精准拉取这 12 个工具的数据
-    supabase.from('tools').select('*').in('name', targetToolNames)
+    supabase.from('tools').select('*').in('name', targetToolNames),
+    supabase
+      .from('workflows')
+      .select('id, title, summary, deliverable, difficulty, estimated_time, cover_icon, tags, steps')
+      .eq('status', 'published')
+      .order('sort_order', { ascending: true })
+      .limit(3),
   ])
 
-  // 计算统计数据（加上基数）
   const totalCourses = 120 + (dbCourses || 0)
   const totalUsers = 1253 + (dbUsers || 0)
   const totalTools = dbToolsCount || 100
   const totalPaths = paths?.length || 6
 
-  // 兜底数据
   const fallbackPaths = [
     { n: '01', t: '剪辑基础', f: '剪辑 · 调色 · 节奏', c: ['剪映', 'PR', '达芬奇'], d: '独立剪辑作品' },
     { n: '02', t: '拍摄基础', f: '构图 · 运镜 · 灯光', c: ['手机', '相机', '云台'], d: '拍摄素材与成片' },
@@ -48,7 +49,7 @@ export default async function Home() {
     { n: '06', t: '作品集与就业', f: '作品集整理 · 求职 · 面试', c: ['作品集', '就业指导'], d: '完整就业作品集' }
   ]
 
-  const displayPaths = (paths && paths.length > 0) 
+  const displayPaths = (paths && paths.length > 0)
     ? paths.map(p => ({
         n: p.num,
         t: p.title,
@@ -58,17 +59,23 @@ export default async function Home() {
       }))
     : fallbackPaths
 
-  // 按照指定顺序排列拉取到的 12 个工具
   const toolsMap = new Map((featuredToolsData || []).map(t => [t.name, t]))
   const displayTools = targetToolNames.map(name => {
     if (toolsMap.has(name)) return toolsMap.get(name)
-    // 如果数据库里没找到，生成一个占位卡片（防止报错）
     return { id: null, name: name, description: '优质的 AI 辅助工具' }
+  })
+
+  const featuredWorkflows = (workflows || []).map((w: any) => {
+    const steps = Array.isArray(w.steps) ? w.steps : []
+    const toolChain = Array.from(new Set(
+      steps.map((s: any) => s?.tool_name).filter(Boolean)
+    ))
+    return { ...w, toolChain }
   })
 
   return (
     <main className="page-container">
-      
+
       {/* 1. 首屏 Hero 区 */}
       <section className={styles.hero}>
         <div className="ui-badge"><span className="ui-badge-dot"></span>OASIS · 2026 AIGC 实战学习平台</div>
@@ -84,8 +91,7 @@ export default async function Home() {
           <Link href="/paths" className={styles.btnPrimary}>浏览学习路径 →</Link>
           <Link href="/modules" className={styles.btnGhost}>查看课程模块</Link>
         </div>
-        
-        {/* 数据统计 (带数字滚动动画) */}
+
         <div className={styles.stats}>
           <div className={styles.statItem}><h3><CountUp value={totalCourses} /></h3><p>实战课程</p></div>
           <div className={styles.statItem}><h3><CountUp value={totalTools} /></h3><p>AI 工具收录</p></div>
@@ -99,7 +105,7 @@ export default async function Home() {
         <div className="ui-badge"><span className="ui-badge-dot"></span>LEARNING PATHS</div>
         <h2 className="ui-title">不是学工具，是学 <span className="ui-title-gradient">交付能力</span></h2>
         <p className="ui-subtitle">{totalPaths} 个可验证阶段，每个阶段明确学习重点、工具栈与交付物。 <Link href="/paths" style={{ color: 'var(--cyan)' }}>查看完整路径 →</Link></p>
-        
+
         <div className="ui-grid-3">
           {displayPaths.map((item, i) => (
             <Link key={i} href="/paths" className={styles.pathCard}>
@@ -120,7 +126,7 @@ export default async function Home() {
         <div className="ui-badge"><span className="ui-badge-dot"></span>COURSE MODULES</div>
         <h2 className="ui-title">覆盖 AIGC 核心 <span className="ui-title-gradient">能力栈</span></h2>
         <p className="ui-subtitle">按能力维度组织课程，而非按工具堆砌。 <Link href="/modules" style={{ color: 'var(--cyan)' }}>查看完整大纲 →</Link></p>
-        
+
         <div className={styles.bentoGrid}>
           <div className={`${styles.bentoItem} ${styles.span2}`}>
             <div>
@@ -186,12 +192,56 @@ export default async function Home() {
         </div>
       </section>
 
+      {/* 3.5 组合工作流 */}
+      {featuredWorkflows.length > 0 && (
+        <section style={{ marginTop: '80px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
+            <div>
+              <div className="ui-badge"><span className="ui-badge-dot"></span>WORKFLOWS · 组合工作流</div>
+              <h2 className="ui-title">把工具串起来，做成一个 <span className="ui-title-gradient">能交付的流程</span></h2>
+              <p className="ui-subtitle">不是学单个工具，而是跟着步骤做出成片、方案或作品。</p>
+            </div>
+            <Link href="/workflows" style={{ color: 'var(--cyan)', fontSize: 14, whiteSpace: 'nowrap', textDecoration: 'none' }}>
+              查看全部工作流 →
+            </Link>
+          </div>
+
+          <div className="ui-grid-3">
+            {featuredWorkflows.map((w: any) => (
+              <Link key={w.id} href={`/workflows/${w.id}`} style={{ textDecoration: 'none' }} className={styles.workflowCard}>
+                <div className={styles.workflowHead}>
+                  <span className={styles.workflowIcon}>{w.cover_icon || '🎬'}</span>
+                  <span className={styles.workflowBadge}>{w.difficulty || '入门'}</span>
+                </div>
+                <h3 className={styles.workflowTitle}>{w.title}</h3>
+                <p className={styles.workflowSummary}>{w.summary || '从 0 到 1 的实战流程'}</p>
+                {w.toolChain?.length > 0 && (
+                  <div className={styles.workflowChain}>
+                    {w.toolChain.map((t: string, i: number) => (
+                      <span key={t}>
+                        {i > 0 && <span className={styles.workflowArrow}>→</span>}
+                        <span className={styles.workflowChip}>{t}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className={styles.workflowFoot}>
+                  <span>交付：{w.deliverable || '可验证成果'}</span>
+                  {w.estimated_time && <span>⏱ {w.estimated_time}</span>}
+                </div>
+                <div className={styles.workflowMore}>查看完整流程 →</div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* 4. 精选工具预览 */}
       <section style={{ marginTop: '80px' }}>
         <div className="ui-badge"><span className="ui-badge-dot"></span>TOOL MATRIX</div>
         <h2 className="ui-title">精选 <span className="ui-title-gradient">{totalTools}+</span> AIGC 工具</h2>
         <p className="ui-subtitle">按场景分类，标注免费 / 开源属性。 <Link href="/tools" style={{ color: 'var(--cyan)' }}>进入完整工具库 →</Link></p>
-        
+
         <div className={styles.toolPreviewGrid}>
           {displayTools.map((tool, idx) => (
             tool.id ? (

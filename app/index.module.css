@@ -198,3 +198,88 @@
 @media (max-width: 480px) {
   .toolPreviewGrid { grid-template-columns: 1fr; }
 }
+
+/* ===== 组合工作流卡片 ===== */
+.workflowCard {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  transition: 0.3s;
+  height: 100%;
+}
+.workflowCard:hover {
+  border-color: var(--border-glow);
+  transform: translateY(-4px);
+}
+.workflowHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.workflowIcon {
+  font-size: 28px;
+  line-height: 1;
+}
+.workflowBadge {
+  font-family: 'Orbitron', monospace;
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: 100px;
+  border: 1px solid rgba(0, 212, 255, 0.3);
+  color: var(--cyan);
+  background: rgba(0, 212, 255, 0.05);
+}
+.workflowTitle {
+  font-family: 'Syne', sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+  line-height: 1.4;
+}
+.workflowSummary {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.7;
+  margin-bottom: 14px;
+  flex: 1;
+}
+.workflowChain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+.workflowChip {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 100px;
+  background: rgba(123, 97, 255, 0.1);
+  border: 1px solid rgba(123, 97, 255, 0.3);
+  color: var(--violet);
+}
+.workflowArrow {
+  color: var(--text-dim);
+  font-size: 12px;
+  margin: 0 2px;
+}
+.workflowFoot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text-dim);
+  border-top: 1px dashed var(--border-subtle);
+  padding-top: 12px;
+  margin-bottom: 10px;
+}
+.workflowMore {
+  font-size: 13px;
+  color: var(--cyan);
+  font-weight: 600;
+}
