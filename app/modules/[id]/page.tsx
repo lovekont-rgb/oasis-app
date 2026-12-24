@@ -34,8 +34,21 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
     isAdmin = profile?.role === 'admin' || isOwnerEmail(user.email)
   }
 
-  const { data: course } = await supabase.from('courses').select('*').eq('id', courseId).single()
+  const [{ data: course }, { data: workflowCandidates }] = await Promise.all([
+    supabase.from('courses').select('*').eq('id', courseId).single(),
+    supabase
+      .from('workflows')
+      .select('id, title, summary, deliverable, difficulty, cover_icon, course_ids')
+      .eq('status', 'published'),
+  ])
+
   if (!course || course.status !== 'approved') notFound()
+
+  const relatedWorkflows = (workflowCandidates || [])
+    .filter((w: any) =>
+      Array.isArray(w.course_ids) && w.course_ids.map(Number).includes(Number(courseId))
+    )
+    .slice(0, 3)
 
   let groupName = '全部课程'
   let groupId = ''
@@ -223,6 +236,31 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
           )}
         </div>
       </div>
+
+      {relatedWorkflows.length > 0 && (
+        <div style={{ marginTop: '80px', borderTop: '1px solid var(--border-subtle)', paddingTop: '40px' }}>
+          <h2 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '24px', color: 'var(--text-primary)' }}>🧭 配套实战工作流</h2>
+          <div className="ui-grid-3">
+            {relatedWorkflows.map((wf: any) => (
+              <Link key={wf.id} href={`/workflows/${wf.id}`} style={{ textDecoration: 'none' }}>
+                <div className="ui-card" style={{ padding: '24px', height: '100%', transition: 'all 0.3s' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <span style={{ fontSize: 24 }}>{wf.cover_icon || '🎬'}</span>
+                    <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 100, border: '1px solid rgba(0,212,255,0.3)', color: 'var(--cyan)' }}>
+                      {wf.difficulty || '入门'}
+                    </span>
+                  </div>
+                  <h3 style={{ fontSize: '1.15rem', fontWeight: 'bold', color: 'var(--text-primary)', marginBottom: '8px' }}>{wf.title}</h3>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: '14px', marginBottom: '16px', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    {wf.summary || '组合工作流实战指南'}
+                  </p>
+                  <span style={{ fontSize: '12px', color: 'var(--cyan)' }}>查看完整流程 →</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
     </main>
   )
 }
