@@ -295,3 +295,54 @@ html[data-theme="light"] { --danger: #d93636; --danger-bg: rgba(217, 54, 54, 0.1
     gap: 20px;
   }
 }
+
+/* ==================== 移动端细节修复辅助类 ==================== */
+.mobile-stack-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.mobile-stack-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 768px) {
+  .mobile-stack-3, .mobile-stack-2 { grid-template-columns: 1fr; }
+}
+.workflow-step-head {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 10px; flex-wrap: wrap;
+}
+.workflow-step-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 768px) {
+  .workflow-step-actions { width: 100%; }
+  .workflow-step-actions button { flex: 1; }
+}
+.search-bar-form {
+  display: flex; gap: 10px; max-width: 680px;
+  margin-bottom: 28px; width: 100%;
+}
+@media (max-width: 768px) {
+  .search-bar-form { flex-direction: column; }
+  .search-bar-form button { width: 100%; padding: 12px 16px; }
+}
+.search-filter-tabs {
+  display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px;
+}
+@media (max-width: 768px) {
+  .search-filter-tabs {
+    flex-wrap: nowrap; overflow-x: auto;
+    -webkit-overflow-scrolling: touch; padding-bottom: 4px;
+  }
+  .search-filter-tabs > * { flex: 0 0 auto; }
+}
+.admin-filter-bar {
+  display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+}
+@media (max-width: 768px) {
+  .admin-filter-bar { flex-direction: column; align-items: stretch; }
+  .admin-filter-bar input, .admin-filter-bar select, .admin-filter-bar label { width: 100%; }
+  .admin-filter-bar label { justify-content: flex-start; }
+}
+.scroll-x-smooth { overflow-x: auto; -webkit-overflow-scrolling: touch; }
