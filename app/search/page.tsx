@@ -15,6 +15,9 @@ type SearchTypeKey =
   | 'qa'
   | 'users'
 
+const PAGE_SIZE = 12
+const ALL_SECTION_LIMIT = 6
+
 const TYPE_TABS: { key: SearchTypeKey; label: string }[] = [
   { key: 'all', label: '全部' },
   { key: 'courses', label: '课程' },
@@ -27,6 +30,25 @@ const TYPE_TABS: { key: SearchTypeKey; label: string }[] = [
   { key: 'users', label: '用户' },
 ]
 
+const DEFAULT_HOT_TAGS = [
+  'ChatGPT',
+  'Midjourney',
+  '即梦 AI',
+  '剪映',
+  'Kimi',
+  'Vibe Coding',
+  'AIGC',
+  '作品集',
+  '提示词',
+  '组合工作流',
+  '项目实战',
+  '设计规范',
+  'AI工具',
+  '短视频',
+  '电商主图',
+  'Logo设计',
+]
+
 function normalizeType(raw?: string): SearchTypeKey {
   if (raw && TYPE_TABS.some(t => t.key === raw)) return raw as SearchTypeKey
   return 'all'
@@ -36,18 +58,34 @@ function getTypeLabel(type: SearchTypeKey) {
   return TYPE_TABS.find(t => t.key === type)?.label || ''
 }
 
+function escapeRegExp(str: string) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function escapePostgrestValue(q: string) {
+  const escaped = q.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+  return `"%${escaped}%"`
+}
+
 function highlightText(text: string | null | undefined, query: string) {
-  if (!text || !query) return text || ''
-  const parts = text.split(new RegExp(`(${query})`, 'gi'))
-  return parts.map((part, i) =>
-    part.toLowerCase() === query.toLowerCase() ? (
-      <span key={i} style={{ color: 'var(--cyan)', fontWeight: 'bold' }}>
-        {part}
-      </span>
-    ) : (
-      part
+  if (!text) return ''
+  if (!query) return text
+
+  try {
+    const safe = escapeRegExp(query)
+    const parts = text.split(new RegExp(`(${safe})`, 'gi'))
+    return parts.map((part, i) =>
+      part.toLowerCase() === query.toLowerCase() ? (
+        <span key={i} style={{ color: 'var(--cyan)', fontWeight: 'bold' }}>
+          {part}
+        </span>
+      ) : (
+        part
+      )
     )
-  )
+  } catch {
+    return text
+  }
 }
 
 async function getHotTags(supabase: any): Promise<[string, number][]> {
@@ -58,6 +96,7 @@ async function getHotTags(supabase: any): Promise<[string, number][]> {
     { data: courseChips },
     { data: profileSkills },
     { data: workflowTags },
+    { data: projectChips },
   ] = await Promise.all([
     supabase.from('prompt_library').select('tags').not('tags', 'is', null).limit(500),
     supabase.from('tools').select('tags').not('tags', 'is', null).limit(200),
@@ -65,12 +104,16 @@ async function getHotTags(supabase: any): Promise<[string, number][]> {
     supabase.from('courses').select('chips').not('chips', 'is', null).eq('status', 'approved').limit(200),
     supabase.from('profiles').select('skills').not('skills', 'is', null).limit(300),
     supabase.from('workflows').select('tags').eq('status', 'published').limit(200),
+    supabase.from('project_items').select('chips').not('chips', 'is', null).limit(200),
   ])
 
   const tagCounts: Record<string, number> = {}
+
   const processArrayField = (data: any[] | null, field: string) => {
     data?.forEach((d: any) => {
-      d?.[field]?.forEach((t: string) => {
+      const arr = d?.[field]
+      if (!Array.isArray(arr)) return
+      arr.forEach((t: string) => {
         const clean = String(t || '').trim()
         if (!clean) return
         tagCounts[clean] = (tagCounts[clean] || 0) + 1
@@ -84,10 +127,167 @@ async function getHotTags(supabase: any): Promise<[string, number][]> {
   processArrayField(courseChips, 'chips')
   processArrayField(profileSkills, 'skills')
   processArrayField(workflowTags, 'tags')
+  processArrayField(projectChips, 'chips')
 
-  return Object.entries(tagCounts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 40)
+  const sorted = Object.entries(tagCounts).sort((a, b) => b[1] - a[1])
+
+  const merged: [string, number][] = []
+  const seen = new Set<string>()
+  for (const [tag, count] of sorted) {
+    const key = tag.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    merged.push([tag, count])
+    if (merged.length >= 40) break
+  }
+
+  for (const fallback of DEFAULT_HOT_TAGS) {
+    const key = fallback.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    merged.push([fallback, 0])
+    if (merged.length >= 40) break
+  }
+
+  return merged
+}
+
+type HotItem = {
+  id: string
+  href: string
+  title: string
+  subtitle: string
+  badge: string
+  coverUrl?: string | null
+  icon?: string
+}
+
+async function getRecentHotItems(supabase: any): Promise<HotItem[]> {
+  const [
+    { data: workflows },
+    { data: courses },
+    { data: portfolios },
+    { data: tools },
+  ] = await Promise.all([
+    supabase
+      .from('workflows')
+      .select('id, title, summary, difficulty, estimated_time, cover_icon')
+      .eq('status', 'published')
+      .order('sort_order', { ascending: true })
+      .limit(4),
+    supabase
+      .from('courses')
+      .select('id, title, description, icon, chips, access_level')
+      .eq('status', 'approved')
+      .order('approved_at', { ascending: false })
+      .limit(4),
+    supabase
+      .from('portfolios')
+      .select('id, title, content, cover_url, category, likes_count, collects_count')
+      .eq('status', 'approved')
+      .eq('is_public', true)
+      .order('approved_at', { ascending: false })
+      .limit(4),
+    supabase
+      .from('tools')
+      .select('id, name, description, category, tags')
+      .order('created_at', { ascending: false })
+      .limit(4),
+  ])
+
+  const items: HotItem[] = []
+
+  if (portfolios?.[0]) {
+    const p = portfolios[0]
+    items.push({
+      id: `portfolio-${p.id}`,
+      href: `/portfolio/${p.id}`,
+      title: p.title,
+      subtitle: p.likes_count ? `${p.likes_count} 人点赞` : (p.category || '作品广场精选'),
+      badge: '作品',
+      coverUrl: p.cover_url,
+      icon: '🎨',
+    })
+  }
+
+  if (courses?.[0]) {
+    const c = courses[0]
+    items.push({
+      id: `course-${c.id}`,
+      href: `/modules/${c.id}`,
+      title: c.title,
+      subtitle: c.chips?.[0] ? `# ${c.chips[0]}` : '热门课程',
+      badge: '课程',
+      icon: c.icon || '🎓',
+    })
+  }
+
+  if (workflows?.[0]) {
+    const w = workflows[0]
+    items.push({
+      id: `workflow-${w.id}`,
+      href: `/workflows/${w.id}`,
+      title: w.title,
+      subtitle: `${w.difficulty || '入门'} · ${w.estimated_time || '实战流程'}`,
+      badge: '工作流',
+      icon: w.cover_icon || '🧭',
+    })
+  }
+
+  if (tools?.[0]) {
+    const t = tools[0]
+    items.push({
+      id: `tool-${t.id}`,
+      href: `/tools/${t.id}`,
+      title: t.name,
+      subtitle: t.category ? '工具矩阵精选' : (t.description || 'AI 工具'),
+      badge: '工具',
+      icon: '🛠️',
+    })
+  }
+
+  const fallbacks: HotItem[] = [
+    ...(portfolios || []).slice(1).map((p: any) => ({
+      id: `portfolio-${p.id}`,
+      href: `/portfolio/${p.id}`,
+      title: p.title,
+      subtitle: p.likes_count ? `${p.likes_count} 人点赞` : (p.category || '作品广场精选'),
+      badge: '作品',
+      coverUrl: p.cover_url,
+      icon: '🎨',
+    })),
+    ...(courses || []).slice(1).map((c: any) => ({
+      id: `course-${c.id}`,
+      href: `/modules/${c.id}`,
+      title: c.title,
+      subtitle: c.chips?.[0] ? `# ${c.chips[0]}` : '热门课程',
+      badge: '课程',
+      icon: c.icon || '🎓',
+    })),
+    ...(workflows || []).slice(1).map((w: any) => ({
+      id: `workflow-${w.id}`,
+      href: `/workflows/${w.id}`,
+      title: w.title,
+      subtitle: `${w.difficulty || '入门'} · ${w.estimated_time || '实战流程'}`,
+      badge: '工作流',
+      icon: w.cover_icon || '🧭',
+    })),
+    ...(tools || []).slice(1).map((t: any) => ({
+      id: `tool-${t.id}`,
+      href: `/tools/${t.id}`,
+      title: t.name,
+      subtitle: '工具矩阵精选',
+      badge: '工具',
+      icon: '🛠️',
+    })),
+  ]
+
+  for (const f of fallbacks) {
+    if (items.length >= 4) break
+    if (!items.some(x => x.id === f.id)) items.push(f)
+  }
+
+  return items.slice(0, 4)
 }
 
 export async function generateMetadata({
@@ -114,76 +314,136 @@ export async function generateMetadata({
   }
 }
 
-function SearchBar({ defaultValue = '' }: { defaultValue?: string }) {
+function SearchBar({
+  defaultValue = '',
+  hotTags,
+}: {
+  defaultValue?: string
+  hotTags?: [string, number][]
+}) {
   return (
-    <form action="/search" method="GET" className="search-bar-form">
-      <div style={{ position: 'relative', flex: 1 }}>
-        <span
-          style={{
-            position: 'absolute',
-            left: 16,
-            top: '50%',
-            transform: 'translateY(-50%)',
-            color: 'var(--cyan)',
-            fontSize: 15,
-            fontWeight: 700,
-            pointerEvents: 'none',
-          }}
-        >
-          ⌕
-        </span>
+    <div>
+      <form
+        action="/search"
+        method="GET"
+        className="search-bar-form"
+        style={{
+          display: 'flex',
+          alignItems: 'stretch',
+          background: 'var(--surface-card)',
+          border: '1px solid var(--border-subtle)',
+          borderRadius: 14,
+          overflow: 'hidden',
+          maxWidth: 920,
+        }}
+      >
         <input
           type="text"
           name="q"
           defaultValue={defaultValue}
-          placeholder="搜索课程、工作流、工具、提示词、作品、问答或用户..."
+          placeholder="请输入搜索关键词"
           style={{
-            width: '100%',
-            padding: '13px 16px 13px 42px',
-            borderRadius: 100,
-            background: 'var(--surface-card)',
-            border: '1px solid var(--border-subtle)',
+            flex: 1,
+            minWidth: 0,
+            padding: '15px 20px',
+            background: 'transparent',
+            border: 'none',
             color: 'var(--text-primary)',
             fontSize: 15,
             outline: 'none',
           }}
         />
-      </div>
-      <button
-        type="submit"
-        style={{
-          padding: '0 28px',
-          borderRadius: 100,
-          border: 'none',
-          background: 'var(--cyan)',
-          color: '#05070d',
-          fontWeight: 700,
-          fontSize: 14,
-          cursor: 'pointer',
-          boxShadow: '0 0 20px rgba(0,212,255,0.25)',
-          whiteSpace: 'nowrap',
-        }}
-      >
-        搜索
-      </button>
-    </form>
+        <button
+          type="submit"
+          style={{
+            padding: '0 28px',
+            border: 'none',
+            background: 'linear-gradient(135deg, var(--cyan), var(--violet))',
+            color: '#05070d',
+            fontWeight: 800,
+            fontSize: 14,
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          ⌕ 搜索
+        </button>
+      </form>
+
+      {hotTags && hotTags.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 16, maxWidth: 920 }}>
+          {hotTags.slice(0, 16).map(([tag]) => (
+            <Link
+              key={tag}
+              href={`/search?q=${encodeURIComponent(tag)}`}
+              style={{
+                padding: '8px 14px',
+                borderRadius: 10,
+                background: 'rgba(255,255,255,0.03)',
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--text-secondary)',
+                fontSize: 13,
+                textDecoration: 'none',
+              }}
+            >
+              {tag}
+            </Link>
+          ))}
+          <Link
+            href="/tools"
+            style={{
+              padding: '8px 14px',
+              borderRadius: 10,
+              background: 'rgba(139, 92, 246, 0.12)',
+              border: '1px solid rgba(139, 92, 246, 0.45)',
+              color: 'var(--violet)',
+              fontSize: 13,
+              fontWeight: 700,
+              textDecoration: 'none',
+            }}
+          >
+            🔥 热门！实用的 300+ AI 工具
+          </Link>
+          <Link
+            href="/modules"
+            style={{
+              padding: '8px 14px',
+              borderRadius: 10,
+              background: 'rgba(0, 212, 255, 0.1)',
+              border: '1px solid rgba(0, 212, 255, 0.45)',
+              color: 'var(--cyan)',
+              fontSize: 13,
+              fontWeight: 700,
+              textDecoration: 'none',
+            }}
+          >
+            🏆 2026 最新 AI 好课
+          </Link>
+        </div>
+      )}
+    </div>
   )
 }
 
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; type?: string }>
+  searchParams: Promise<{ q?: string; type?: string; page?: string }>
 }) {
   const resolvedSearchParams = await searchParams
   const query = resolvedSearchParams.q?.trim() || ''
   const type = normalizeType(resolvedSearchParams.type)
+  const rawPage = Number(resolvedSearchParams.page || '1')
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1
 
   const supabase = await createClient()
 
-  // ===== 无关键词：热门标签大厅 =====
+  // ===== 无关键词：热门标签 + 近期热门大厅 =====
   if (!query) {
-    const hotTags = await getHotTags(supabase)
+    const [hotTags, recentHotItems] = await Promise.all([
+      getHotTags(supabase),
+      getRecentHotItems(supabase),
+    ])
 
     return (
       <main className="page-container" style={{ minHeight: '70vh', paddingTop: '100px' }}>
@@ -197,14 +457,117 @@ export default async function SearchPage({
           点击下方热门标签，快速发现感兴趣的内容；也可以直接输入关键词搜索全站。
         </p>
 
-        <SearchBar />
+        <SearchBar hotTags={hotTags} />
 
-        <div className="ui-card" style={{ padding: '40px' }}>
+        <section style={{ marginTop: 40 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
+            <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+              近期热门
+            </h2>
+            <span
+              style={{
+                padding: '4px 10px',
+                borderRadius: 8,
+                border: '1px solid rgba(0, 212, 255, 0.35)',
+                background: 'rgba(0, 212, 255, 0.1)',
+                color: 'var(--cyan)',
+                fontSize: 12,
+                fontWeight: 600,
+              }}
+            >
+              查看榜单
+            </span>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 18 }}>
+            {(recentHotItems.length > 0 ? recentHotItems : []).map((item) => (
+              <Link
+                key={item.id}
+                href={item.href}
+                className="ui-card"
+                style={{
+                  padding: 0,
+                  overflow: 'hidden',
+                  textDecoration: 'none',
+                  display: 'flex',
+                  flexDirection: 'column',
+                }}
+              >
+                <div
+                  style={{
+                    position: 'relative',
+                    width: '100%',
+                    aspectRatio: '16 / 10',
+                    background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.35), rgba(139, 92, 246, 0.35))',
+                    display: 'grid',
+                    placeItems: 'center',
+                    overflow: 'hidden',
+                  }}
+                >
+                  {item.coverUrl ? (
+                    <img
+                      src={item.coverUrl}
+                      alt={item.title}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    />
+                  ) : (
+                    <span style={{ fontSize: 44 }}>{item.icon || '✨'}</span>
+                  )}
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: 10,
+                      left: 10,
+                      padding: '3px 8px',
+                      borderRadius: 100,
+                      background: 'rgba(5, 7, 13, 0.78)',
+                      border: '1px solid rgba(0, 212, 255, 0.35)',
+                      color: 'var(--cyan)',
+                      fontSize: 11,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {item.badge}
+                  </span>
+                </div>
+                <div style={{ padding: '14px 14px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div
+                    style={{
+                      fontSize: 14,
+                      fontWeight: 700,
+                      color: 'var(--text-primary)',
+                      lineHeight: 1.45,
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {item.title}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: 'var(--text-dim)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {item.subtitle}
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <div className="ui-card" style={{ padding: '32px', marginTop: 36 }}>
           <h2
             style={{
               fontSize: '1.2rem',
               fontWeight: 'bold',
-              marginBottom: '24px',
+              marginBottom: '20px',
               color: 'var(--text-primary)',
               display: 'flex',
               alignItems: 'center',
@@ -237,7 +600,9 @@ export default async function SearchPage({
                   }}
                 >
                   # {tag}{' '}
-                  <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>({count})</span>
+                  {count > 0 && (
+                    <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>({count})</span>
+                  )}
                 </Link>
               ))}
             </div>
@@ -247,107 +612,293 @@ export default async function SearchPage({
     )
   }
 
-  // ===== 有关键词：搜索各模块 =====
-  const searchPattern = `%${query}%`
-  const queryLower = query.toLowerCase()
+  // ===== 有关键词：安全搜索各模块 =====
+  const safePattern = escapePostgrestValue(query)
+  const start = (page - 1) * PAGE_SIZE
+  const end = start + PAGE_SIZE - 1
 
-  const [
-    { data: rawCourses },
-    { data: projects },
-    { data: rawTools },
-    { data: rawPrompts },
-    { data: rawPortfolios },
-    { data: questions },
-    { data: rawUsers },
-    { data: rawWorkflows },
-  ] = await Promise.all([
-    supabase
-      .from('courses')
-      .select('id, title, description, chips, icon, access_level')
-      .eq('status', 'approved')
-      .or(`title.ilike.${searchPattern},description.ilike.${searchPattern}`),
-    supabase
-      .from('project_items')
-      .select('*')
-      .or(`title.ilike.${searchPattern},description.ilike.${searchPattern}`),
-    supabase
-      .from('tools')
-      .select('*')
-      .or(`name.ilike.${searchPattern},description.ilike.${searchPattern}`),
-    supabase
-      .from('prompt_library')
-      .select('*')
-      .or(`title.ilike.${searchPattern},content.ilike.${searchPattern}`),
-    supabase
-      .from('portfolios')
-      .select('*')
-      .eq('status', 'approved')
-      .or(`title.ilike.${searchPattern},content.ilike.${searchPattern}`),
-    supabase
-      .from('community_questions')
-      .select('id, title, content, user_name, created_at, admin_reply')
-      .eq('status', 'approved')
-      .or(`title.ilike.${searchPattern},content.ilike.${searchPattern}`),
-    supabase
-      .from('profiles')
-      .select('id, username, avatar_url, bio, skills, role')
-      .or(`username.ilike.${searchPattern},bio.ilike.${searchPattern}`),
-    supabase
-      .from('workflows')
-      .select('id, title, summary, deliverable, difficulty, cover_icon, tags, steps')
-      .eq('status', 'published')
-      .or(`title.ilike.${searchPattern},summary.ilike.${searchPattern},deliverable.ilike.${searchPattern}`),
-  ])
+  const emptyResult = { data: [] as any[], count: 0, error: null as any }
 
-  const matchArrayField = (items: any[] | null, field: string) =>
-    (items || []).filter((item: any) =>
-      item?.[field]?.some((t: string) => String(t || '').toLowerCase().includes(queryLower))
-    )
+  const fetchCourses = async (limitAll: boolean) => {
+    try {
+      let q = supabase
+        .from('courses')
+        .select('id, title, description, chips, icon, access_level', { count: 'exact' })
+        .eq('status', 'approved')
+        .or(`title.ilike.${safePattern},description.ilike.${safePattern}`)
 
-  const mergeData = (base: any[] | null, extra: any[]) => {
-    const map = new Map()
-    base?.forEach((item: any) => map.set(item.id, item))
-    extra?.forEach((item: any) => map.set(item.id, item))
-    return Array.from(map.values())
+      if (type === 'all' || limitAll) {
+        q = q.limit(ALL_SECTION_LIMIT)
+      } else {
+        q = q.range(start, end)
+      }
+      const res = await q
+      return { data: res.data || [], count: res.count || 0, error: res.error }
+    } catch {
+      return emptyResult
+    }
   }
 
-  const courses = mergeData(rawCourses, matchArrayField(rawCourses, 'chips'))
-  const tools = mergeData(rawTools, matchArrayField(rawTools, 'tags'))
-  const prompts = mergeData(rawPrompts, matchArrayField(rawPrompts, 'tags'))
-  const portfolios = mergeData(rawPortfolios, matchArrayField(rawPortfolios, 'tags'))
-  const users = mergeData(rawUsers, matchArrayField(rawUsers, 'skills'))
-  const workflows = mergeData(rawWorkflows, matchArrayField(rawWorkflows, 'tags'))
+  const fetchProjects = async (limitAll: boolean) => {
+    try {
+      let q = supabase
+        .from('project_items')
+        .select('id, title, description, tag, chips', { count: 'exact' })
+        .or(`title.ilike.${safePattern},description.ilike.${safePattern}`)
+
+      if (type === 'all' || limitAll) {
+        q = q.limit(ALL_SECTION_LIMIT)
+      } else {
+        q = q.range(start, end)
+      }
+      const res = await q
+      return { data: res.data || [], count: res.count || 0, error: res.error }
+    } catch {
+      return emptyResult
+    }
+  }
+
+  const fetchTools = async (limitAll: boolean) => {
+    try {
+      let q = supabase
+        .from('tools')
+        .select('id, name, description, tags, category', { count: 'exact' })
+        .or(`name.ilike.${safePattern},description.ilike.${safePattern}`)
+
+      if (type === 'all' || limitAll) {
+        q = q.limit(ALL_SECTION_LIMIT)
+      } else {
+        q = q.range(start, end)
+      }
+      const res = await q
+      return { data: res.data || [], count: res.count || 0, error: res.error }
+    } catch {
+      return emptyResult
+    }
+  }
+
+  const fetchPrompts = async (limitAll: boolean) => {
+    try {
+      let q = supabase
+        .from('prompt_library')
+        .select('id, title, content, tags', { count: 'exact' })
+        .or(`title.ilike.${safePattern},content.ilike.${safePattern}`)
+
+      if (type === 'all' || limitAll) {
+        q = q.limit(ALL_SECTION_LIMIT)
+      } else {
+        q = q.range(start, end)
+      }
+      const res = await q
+      return { data: res.data || [], count: res.count || 0, error: res.error }
+    } catch {
+      return emptyResult
+    }
+  }
+
+  const fetchPortfolios = async (limitAll: boolean) => {
+    try {
+      let q = supabase
+        .from('portfolios')
+        .select('id, title, content, tags, cover_url, category', { count: 'exact' })
+        .eq('status', 'approved')
+        .or(`title.ilike.${safePattern},content.ilike.${safePattern}`)
+
+      if (type === 'all' || limitAll) {
+        q = q.limit(ALL_SECTION_LIMIT)
+      } else {
+        q = q.range(start, end)
+      }
+      const res = await q
+      return { data: res.data || [], count: res.count || 0, error: res.error }
+    } catch {
+      return emptyResult
+    }
+  }
+
+  const fetchQuestions = async (limitAll: boolean) => {
+    try {
+      let q = supabase
+        .from('community_questions')
+        .select('id, title, content, user_name, created_at, admin_reply', { count: 'exact' })
+        .eq('status', 'approved')
+        .or(`title.ilike.${safePattern},content.ilike.${safePattern}`)
+
+      if (type === 'all' || limitAll) {
+        q = q.limit(ALL_SECTION_LIMIT)
+      } else {
+        q = q.range(start, end)
+      }
+      const res = await q
+      return { data: res.data || [], count: res.count || 0, error: res.error }
+    } catch {
+      return emptyResult
+    }
+  }
+
+  const fetchUsers = async (limitAll: boolean) => {
+    try {
+      let q = supabase
+        .from('profiles')
+        .select('id, username, avatar_url, bio, skills, role', { count: 'exact' })
+        .or(`username.ilike.${safePattern},bio.ilike.${safePattern}`)
+
+      if (type === 'all' || limitAll) {
+        q = q.limit(ALL_SECTION_LIMIT)
+      } else {
+        q = q.range(start, end)
+      }
+      const res = await q
+      return { data: res.data || [], count: res.count || 0, error: res.error }
+    } catch {
+      return emptyResult
+    }
+  }
+
+  const fetchWorkflows = async (limitAll: boolean) => {
+    try {
+      let q = supabase
+        .from('workflows')
+        .select('id, title, summary, deliverable, difficulty, cover_icon, tags, steps', { count: 'exact' })
+        .eq('status', 'published')
+        .or(`title.ilike.${safePattern},summary.ilike.${safePattern},deliverable.ilike.${safePattern}`)
+
+      if (type === 'all' || limitAll) {
+        q = q.limit(ALL_SECTION_LIMIT)
+      } else {
+        q = q.range(start, end)
+      }
+      const res = await q
+      return { data: res.data || [], count: res.count || 0, error: res.error }
+    } catch {
+      return emptyResult
+    }
+  }
+
+  let courses: any[] = []
+  let workflows: any[] = []
+  let projects: any[] = []
+  let tools: any[] = []
+  let prompts: any[] = []
+  let portfolios: any[] = []
+  let questions: any[] = []
+  let users: any[] = []
 
   const counts: Record<SearchTypeKey, number> = {
     all: 0,
-    courses: courses.length,
-    workflows: workflows.length,
-    projects: (projects || []).length,
-    tools: tools.length,
-    prompts: prompts.length,
-    portfolios: portfolios.length,
-    qa: (questions || []).length,
-    users: users.length,
+    courses: 0,
+    workflows: 0,
+    projects: 0,
+    tools: 0,
+    prompts: 0,
+    portfolios: 0,
+    qa: 0,
+    users: 0,
   }
-  counts.all =
-    counts.courses +
-    counts.workflows +
-    counts.projects +
-    counts.tools +
-    counts.prompts +
-    counts.portfolios +
-    counts.qa +
-    counts.users
+
+  if (type === 'all') {
+    const [
+      courseRes,
+      projectRes,
+      toolRes,
+      promptRes,
+      portfolioRes,
+      questionRes,
+      userRes,
+      workflowRes,
+    ] = await Promise.all([
+      fetchCourses(true),
+      fetchProjects(true),
+      fetchTools(true),
+      fetchPrompts(true),
+      fetchPortfolios(true),
+      fetchQuestions(true),
+      fetchUsers(true),
+      fetchWorkflows(true),
+    ])
+
+    courses = courseRes.data
+    projects = projectRes.data
+    tools = toolRes.data
+    prompts = promptRes.data
+    portfolios = portfolioRes.data
+    questions = questionRes.data
+    users = userRes.data
+    workflows = workflowRes.data
+
+    counts.courses = courseRes.count
+    counts.projects = projectRes.count
+    counts.tools = toolRes.count
+    counts.prompts = promptRes.count
+    counts.portfolios = portfolioRes.count
+    counts.qa = questionRes.count
+    counts.users = userRes.count
+    counts.workflows = workflowRes.count
+    counts.all =
+      counts.courses +
+      counts.workflows +
+      counts.projects +
+      counts.tools +
+      counts.prompts +
+      counts.portfolios +
+      counts.qa +
+      counts.users
+  } else if (type === 'courses') {
+    const res = await fetchCourses(false)
+    courses = res.data
+    counts.courses = res.count
+    counts.all = res.count
+  } else if (type === 'workflows') {
+    const res = await fetchWorkflows(false)
+    workflows = res.data
+    counts.workflows = res.count
+    counts.all = res.count
+  } else if (type === 'projects') {
+    const res = await fetchProjects(false)
+    projects = res.data
+    counts.projects = res.count
+    counts.all = res.count
+  } else if (type === 'tools') {
+    const res = await fetchTools(false)
+    tools = res.data
+    counts.tools = res.count
+    counts.all = res.count
+  } else if (type === 'prompts') {
+    const res = await fetchPrompts(false)
+    prompts = res.data
+    counts.prompts = res.count
+    counts.all = res.count
+  } else if (type === 'portfolios') {
+    const res = await fetchPortfolios(false)
+    portfolios = res.data
+    counts.portfolios = res.count
+    counts.all = res.count
+  } else if (type === 'qa') {
+    const res = await fetchQuestions(false)
+    questions = res.data
+    counts.qa = res.count
+    counts.all = res.count
+  } else if (type === 'users') {
+    const res = await fetchUsers(false)
+    users = res.data
+    counts.users = res.count
+    counts.all = res.count
+  }
 
   const totalResults = counts.all
-  const currentCount = counts[type]
-  const needHotTags = totalResults === 0 || currentCount === 0
-  const hotTags = needHotTags ? await getHotTags(supabase) : []
+  const currentTotal = type === 'all' ? totalResults : counts[type]
+  const needHotTags = totalResults === 0 || currentTotal === 0
 
-  const makeHref = (t: SearchTypeKey) => {
+  const [hotTags, recentHotItems] = await Promise.all([
+    needHotTags ? getHotTags(supabase) : Promise.resolve([] as [string, number][]),
+    totalResults === 0 ? getRecentHotItems(supabase) : Promise.resolve([] as HotItem[]),
+  ])
+
+  const makeHref = (t: SearchTypeKey, targetPage?: number) => {
     const params = new URLSearchParams()
     if (query) params.set('q', query)
     if (t !== 'all') params.set('type', t)
+    if (targetPage && targetPage > 1) params.set('page', String(targetPage))
     const qs = params.toString()
     return qs ? `/search?${qs}` : '/search'
   }
@@ -363,15 +914,17 @@ export default async function SearchPage({
 
   const showCourses = (type === 'all' || type === 'courses') && courses.length > 0
   const showWorkflows = (type === 'all' || type === 'workflows') && workflows.length > 0
-  const showProjects = (type === 'all' || type === 'projects') && (projects?.length || 0) > 0
+  const showProjects = (type === 'all' || type === 'projects') && projects.length > 0
   const showTools = (type === 'all' || type === 'tools') && tools.length > 0
   const showPrompts = (type === 'all' || type === 'prompts') && prompts.length > 0
   const showPortfolios = (type === 'all' || type === 'portfolios') && portfolios.length > 0
-  const showQuestions = (type === 'all' || type === 'qa') && (questions?.length || 0) > 0
+  const showQuestions = (type === 'all' || type === 'qa') && questions.length > 0
   const showUsers = (type === 'all' || type === 'users') && users.length > 0
 
+  const totalPages = type === 'all' ? 1 : Math.max(1, Math.ceil(currentTotal / PAGE_SIZE))
+
   return (
-    <main className="page-container">
+    <main className="page-container" style={{ paddingTop: '96px' }}>
       <div style={{ marginBottom: '28px' }}>
         <div className="ui-badge">
           <span className="ui-badge-dot"></span>SEARCH RESULTS
@@ -437,7 +990,7 @@ export default async function SearchPage({
       )}
 
       {totalResults === 0 && (
-        <div className="ui-card" style={{ textAlign: 'center', padding: '60px 20px', borderStyle: 'dashed' }}>
+        <div className="ui-card" style={{ textAlign: 'center', padding: '52px 20px', borderStyle: 'dashed' }}>
           <div style={{ fontSize: '48px', marginBottom: '16px' }}>🛸</div>
           <h2 style={{ fontSize: '20px', fontWeight: 'bold', color: 'var(--text-primary)', marginBottom: '8px' }}>
             没有找到相关结果
@@ -460,7 +1013,7 @@ export default async function SearchPage({
                     textDecoration: 'none',
                   }}
                 >
-                  # {tag} <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>({count})</span>
+                  # {tag} {count > 0 && <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>({count})</span>}
                 </Link>
               ))}
             </div>
@@ -472,7 +1025,95 @@ export default async function SearchPage({
         </div>
       )}
 
-      {totalResults > 0 && currentCount === 0 && (
+      {totalResults === 0 && recentHotItems.length > 0 && (
+        <section style={{ marginTop: 32 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
+            <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+              近期热门
+            </h2>
+            <Link
+              href="/search"
+              style={{
+                padding: '4px 10px',
+                borderRadius: 8,
+                border: '1px solid rgba(0, 212, 255, 0.35)',
+                background: 'rgba(0, 212, 255, 0.1)',
+                color: 'var(--cyan)',
+                fontSize: 12,
+                fontWeight: 600,
+                textDecoration: 'none',
+              }}
+            >
+              查看榜单
+            </Link>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 18 }}>
+            {recentHotItems.map((item) => (
+              <Link
+                key={item.id}
+                href={item.href}
+                className="ui-card"
+                style={{ padding: 0, overflow: 'hidden', textDecoration: 'none', display: 'flex', flexDirection: 'column' }}
+              >
+                <div
+                  style={{
+                    position: 'relative',
+                    width: '100%',
+                    aspectRatio: '16 / 10',
+                    background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.35), rgba(139, 92, 246, 0.35))',
+                    display: 'grid',
+                    placeItems: 'center',
+                    overflow: 'hidden',
+                  }}
+                >
+                  {item.coverUrl ? (
+                    <img src={item.coverUrl} alt={item.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : (
+                    <span style={{ fontSize: 44 }}>{item.icon || '✨'}</span>
+                  )}
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: 10,
+                      left: 10,
+                      padding: '3px 8px',
+                      borderRadius: 100,
+                      background: 'rgba(5, 7, 13, 0.78)',
+                      border: '1px solid rgba(0, 212, 255, 0.35)',
+                      color: 'var(--cyan)',
+                      fontSize: 11,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {item.badge}
+                  </span>
+                </div>
+                <div style={{ padding: '14px 14px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div
+                    style={{
+                      fontSize: 14,
+                      fontWeight: 700,
+                      color: 'var(--text-primary)',
+                      lineHeight: 1.45,
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {item.title}
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--text-dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {item.subtitle}
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {totalResults > 0 && currentTotal === 0 && (
         <div className="ui-card" style={{ textAlign: 'center', padding: '48px 20px', borderStyle: 'dashed' }}>
           <div style={{ fontSize: '40px', marginBottom: '12px' }}>🔍</div>
           <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>
@@ -502,7 +1143,7 @@ export default async function SearchPage({
                     textDecoration: 'none',
                   }}
                 >
-                  # {tag} <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>({count})</span>
+                  # {tag} {count > 0 && <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>({count})</span>}
                 </Link>
               ))}
             </div>
@@ -516,7 +1157,7 @@ export default async function SearchPage({
             <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>
               🎓 课程模块{' '}
               <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>
-                ({courses.length})
+                ({counts.courses})
               </span>
             </h2>
             <div className="ui-grid-2">
@@ -558,6 +1199,13 @@ export default async function SearchPage({
                 </Link>
               ))}
             </div>
+            {type === 'all' && counts.courses > ALL_SECTION_LIMIT && (
+              <div style={{ marginTop: 14 }}>
+                <Link href={makeHref('courses')} style={{ color: 'var(--cyan)', fontSize: 13 }}>
+                  查看全部课程结果（{counts.courses}） →
+                </Link>
+              </div>
+            )}
           </section>
         )}
 
@@ -566,7 +1214,7 @@ export default async function SearchPage({
             <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>
               🧭 组合工作流{' '}
               <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>
-                ({workflows.length})
+                ({counts.workflows})
               </span>
             </h2>
             <div className="ui-grid-3">
@@ -642,6 +1290,13 @@ export default async function SearchPage({
                 )
               })}
             </div>
+            {type === 'all' && counts.workflows > ALL_SECTION_LIMIT && (
+              <div style={{ marginTop: 14 }}>
+                <Link href={makeHref('workflows')} style={{ color: 'var(--cyan)', fontSize: 13 }}>
+                  查看全部工作流结果（{counts.workflows}） →
+                </Link>
+              </div>
+            )}
           </section>
         )}
 
@@ -650,11 +1305,11 @@ export default async function SearchPage({
             <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>
               💼 项目实战{' '}
               <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>
-                ({projects?.length || 0})
+                ({counts.projects})
               </span>
             </h2>
             <div className="ui-grid-2">
-              {(projects || []).map((item: any) => (
+              {projects.map((item: any) => (
                 <Link key={item.id} href={`/projects/${item.id}`} className="ui-card" style={{ textDecoration: 'none', display: 'block' }}>
                   <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: 'var(--text-primary)', marginBottom: '8px' }}>
                     {highlightText(item.title, query)}
@@ -674,6 +1329,13 @@ export default async function SearchPage({
                 </Link>
               ))}
             </div>
+            {type === 'all' && counts.projects > ALL_SECTION_LIMIT && (
+              <div style={{ marginTop: 14 }}>
+                <Link href={makeHref('projects')} style={{ color: 'var(--cyan)', fontSize: 13 }}>
+                  查看全部项目结果（{counts.projects}） →
+                </Link>
+              </div>
+            )}
           </section>
         )}
 
@@ -682,7 +1344,7 @@ export default async function SearchPage({
             <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>
               🛠️ 工具矩阵{' '}
               <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>
-                ({tools.length})
+                ({counts.tools})
               </span>
             </h2>
             <div className="ui-grid-3">
@@ -706,6 +1368,13 @@ export default async function SearchPage({
                 </Link>
               ))}
             </div>
+            {type === 'all' && counts.tools > ALL_SECTION_LIMIT && (
+              <div style={{ marginTop: 14 }}>
+                <Link href={makeHref('tools')} style={{ color: 'var(--cyan)', fontSize: 13 }}>
+                  查看全部工具结果（{counts.tools}） →
+                </Link>
+              </div>
+            )}
           </section>
         )}
 
@@ -714,7 +1383,7 @@ export default async function SearchPage({
             <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>
               📐 提示词库{' '}
               <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>
-                ({prompts.length})
+                ({counts.prompts})
               </span>
             </h2>
             <div className="ui-grid-2">
@@ -738,6 +1407,13 @@ export default async function SearchPage({
                 </Link>
               ))}
             </div>
+            {type === 'all' && counts.prompts > ALL_SECTION_LIMIT && (
+              <div style={{ marginTop: 14 }}>
+                <Link href={makeHref('prompts')} style={{ color: 'var(--cyan)', fontSize: 13 }}>
+                  查看全部提示词结果（{counts.prompts}） →
+                </Link>
+              </div>
+            )}
           </section>
         )}
 
@@ -746,7 +1422,7 @@ export default async function SearchPage({
             <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>
               🎨 作品广场{' '}
               <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>
-                ({portfolios.length})
+                ({counts.portfolios})
               </span>
             </h2>
             <div className="ui-grid-2">
@@ -770,6 +1446,13 @@ export default async function SearchPage({
                 </Link>
               ))}
             </div>
+            {type === 'all' && counts.portfolios > ALL_SECTION_LIMIT && (
+              <div style={{ marginTop: 14 }}>
+                <Link href={makeHref('portfolios')} style={{ color: 'var(--cyan)', fontSize: 13 }}>
+                  查看全部作品结果（{counts.portfolios}） →
+                </Link>
+              </div>
+            )}
           </section>
         )}
 
@@ -778,11 +1461,11 @@ export default async function SearchPage({
             <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>
               💬 问答互助{' '}
               <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>
-                ({questions?.length || 0})
+                ({counts.qa})
               </span>
             </h2>
             <div className="ui-grid-2">
-              {(questions || []).map((item: any) => (
+              {questions.map((item: any) => (
                 <Link
                   key={item.id}
                   href={`/community/qa#q-${item.id}`}
@@ -810,6 +1493,13 @@ export default async function SearchPage({
                 </Link>
               ))}
             </div>
+            {type === 'all' && counts.qa > ALL_SECTION_LIMIT && (
+              <div style={{ marginTop: 14 }}>
+                <Link href={makeHref('qa')} style={{ color: 'var(--cyan)', fontSize: 13 }}>
+                  查看全部问答结果（{counts.qa}） →
+                </Link>
+              </div>
+            )}
           </section>
         )}
 
@@ -818,7 +1508,7 @@ export default async function SearchPage({
             <h2 className="ui-section-title" style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.4rem' }}>
               👤 用户{' '}
               <span style={{ fontSize: '14px', color: 'var(--text-dim)', fontWeight: 'normal' }}>
-                ({users.length})
+                ({counts.users})
               </span>
             </h2>
             <div className="ui-grid-3">
@@ -890,9 +1580,92 @@ export default async function SearchPage({
                 </Link>
               ))}
             </div>
+            {type === 'all' && counts.users > ALL_SECTION_LIMIT && (
+              <div style={{ marginTop: 14 }}>
+                <Link href={makeHref('users')} style={{ color: 'var(--cyan)', fontSize: 13 }}>
+                  查看全部用户结果（{counts.users}） →
+                </Link>
+              </div>
+            )}
           </section>
         )}
       </div>
+
+      {type !== 'all' && totalPages > 1 && (
+        <div
+          style={{
+            marginTop: 44,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 14,
+            flexWrap: 'wrap',
+          }}
+        >
+          {page > 1 ? (
+            <Link
+              href={makeHref(type, page - 1)}
+              style={{
+                padding: '8px 18px',
+                borderRadius: 100,
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--text-primary)',
+                fontSize: 13,
+                textDecoration: 'none',
+              }}
+            >
+              ← 上一页
+            </Link>
+          ) : (
+            <span
+              style={{
+                padding: '8px 18px',
+                borderRadius: 100,
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--text-dim)',
+                fontSize: 13,
+                opacity: 0.5,
+              }}
+            >
+              ← 上一页
+            </span>
+          )}
+
+          <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+            第 {page} / {totalPages} 页
+          </span>
+
+          {page < totalPages ? (
+            <Link
+              href={makeHref(type, page + 1)}
+              style={{
+                padding: '8px 18px',
+                borderRadius: 100,
+                border: '1px solid var(--cyan)',
+                color: 'var(--cyan)',
+                fontSize: 13,
+                textDecoration: 'none',
+                fontWeight: 700,
+              }}
+            >
+              下一页 →
+            </Link>
+          ) : (
+            <span
+              style={{
+                padding: '8px 18px',
+                borderRadius: 100,
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--text-dim)',
+                fontSize: 13,
+                opacity: 0.5,
+              }}
+            >
+              下一页 →
+            </span>
+          )}
+        </div>
+      )}
     </main>
   )
 }
