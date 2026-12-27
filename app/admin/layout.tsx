@@ -19,12 +19,26 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   if (!isSuperAdmin && !isAdmin) redirect('/login')
 
-  const { count: pendingReviewNoticeCount } = await supabase
-    .from('notifications')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', user.id)
-    .eq('type', 'review')
-    .eq('is_read', false)
+  const [
+    { count: pendingPortfolios },
+    { count: pendingQuestions },
+    { count: pendingReplies },
+    { count: pendingCourses },
+    { count: pendingRevisions },
+  ] = await Promise.all([
+    supabase.from('portfolios').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    supabase.from('community_questions').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    supabase.from('community_question_replies').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    supabase.from('courses').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    supabase.from('course_revisions').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+  ])
+
+  const pendingReviewNoticeCount =
+    (pendingPortfolios || 0) +
+    (pendingQuestions || 0) +
+    (pendingReplies || 0) +
+    (pendingCourses || 0) +
+    (pendingRevisions || 0)
 
   return (
     <div className={styles.adminLayout}>
@@ -106,7 +120,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               }}
             >
               🔔 待审核
-              {pendingReviewNoticeCount ? (
+              {pendingReviewNoticeCount > 0 ? (
                 <span
                   style={{
                     minWidth: 18,

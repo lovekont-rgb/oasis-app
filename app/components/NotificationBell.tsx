@@ -1,9 +1,9 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import type { Notification } from '@/lib/types/notification';
 import { formatRelativeTime } from '@/lib/format';
 import { NOTIFICATION_ICONS } from '@/lib/notification-meta';
@@ -23,31 +23,33 @@ export default function NotificationBell() {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const pathname = usePathname();
+
+  const load = useCallback(async () => {
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+    try {
+      const data = await getBellData();
+      setCount(data.count);
+      setItems(data.items);
+    } catch {
+      // 忽略轮询失败
+    }
+  }, []);
 
   useEffect(() => {
-    let stopped = false;
-    const load = async () => {
-      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      try {
-        const data = await getBellData();
-        if (!stopped) {
-          setCount(data.count);
-          setItems(data.items);
-        }
-      } catch {
-        // 忽略轮询失败
-      }
-    };
     load();
     const timer = window.setInterval(load, 60000);
-    const onVisible = () => { if (document.visibilityState === 'visible') load(); };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') load();
+    };
     document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', load);
     return () => {
-      stopped = true;
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', load);
     };
-  }, []);
+  }, [load, pathname]);
 
   useEffect(() => {
     if (!open) return;
@@ -60,18 +62,33 @@ export default function NotificationBell() {
 
   const onItemClick = async (n: Notification) => {
     setOpen(false);
+
+    if (n.id < 0 || n.sub_type === 'pending_review_summary') {
+      if (n.link) router.push(n.link);
+      return;
+    }
+
     if (!n.is_read) {
       setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)));
       setCount((c) => Math.max(0, c - 1));
-      try { await markRead(n.id); } catch { /* 忽略 */ }
+      try {
+        await markRead(n.id);
+      } catch {
+        // 忽略
+      }
     }
+
     if (n.link) router.push(n.link);
   };
 
   const onMarkAll = async () => {
-    setItems((prev) => prev.map((x) => ({ ...x, is_read: true })));
-    setCount(0);
-    try { await markAllRead(); } catch { /* 忽略 */ }
+    setItems((prev) => prev.map((x) => (x.id < 0 ? x : { ...x, is_read: true })));
+    try {
+      await markAllRead();
+    } catch {
+      // 忽略
+    }
+    await load();
   };
 
   return (
@@ -79,12 +96,26 @@ export default function NotificationBell() {
       <button
         type="button"
         className={styles.bell}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          setOpen((v) => {
+            const next = !v;
+            if (next) load();
+            return next;
+          });
+        }}
         aria-label="消息通知"
         aria-expanded={open}
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
-          stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
           <path d="M13.73 21a2 2 0 0 1-3.46 0" />
         </svg>
@@ -115,6 +146,7 @@ export default function NotificationBell() {
                 const verb = n.sub_type ? OPERATOR_VERBS[n.sub_type] : undefined;
                 const showActor = !!(n.actor && verb);
                 const countLabel = (n.actor_count || 1) > 1 ? ` 等 ${n.actor_count} 人` : '';
+
                 return (
                   <button
                     key={n.id}
