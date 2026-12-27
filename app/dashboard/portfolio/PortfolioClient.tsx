@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
@@ -313,108 +314,189 @@ export default function PortfolioClient({
         ))}
       </div>
 
-      {isModalOpen && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 100, background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-          <div className="ui-card" style={{ width: '100%', maxWidth: '600px', padding: '40px', position: 'relative' }}>
-            <button onClick={() => setIsModalOpen(false)} style={{ position: 'absolute', top: '20px', right: '20px', background: 'transparent', border: 'none', color: 'var(--text-dim)', fontSize: '24px', cursor: 'pointer' }}>×</button>
-            <h2 className="ui-title" style={{ fontSize: '1.6rem', marginBottom: '16px' }}>{editingId ? '编辑作品' : '上传新作品'}</h2>
-            {editingId && <p style={{ color: 'var(--warn)', fontSize: '12px', marginBottom: '16px' }}>* 修改后需重新经过管理员审核方可展示</p>}
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <input type="text" value={title} onChange={e => setTitle(e.target.value)} required placeholder="作品标题" style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-void)', color: 'white' }} />
-              <select value={category} onChange={e => setCategory(e.target.value)} style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-void)', color: 'white' }}>
-                <option value="作品集">作品集</option>
-                <option value="优秀作品">优秀作品</option>
-                <option value="兼职接单">兼职接单</option>
-              </select>
+      {isModalOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            background: 'rgba(0,0,0,0.82)',
+            backdropFilter: 'blur(10px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '24px 16px',
+            boxSizing: 'border-box',
+          }}
+        >
+          <div
+            className="ui-card"
+            style={{
+              width: '100%',
+              maxWidth: '600px',
+              maxHeight: 'calc(100vh - 48px)',
+              display: 'flex',
+              flexDirection: 'column',
+              position: 'relative',
+              overflow: 'hidden',
+              padding: 0,
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              aria-label="关闭"
+              style={{
+                position: 'absolute',
+                top: '16px',
+                right: '20px',
+                zIndex: 2,
+                background: 'transparent',
+                border: 'none',
+                color: 'var(--text-dim)',
+                fontSize: '24px',
+                lineHeight: 1,
+                cursor: 'pointer',
+              }}
+            >
+              ×
+            </button>
 
-              <div>
-                <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', color: 'var(--text-secondary)' }}>
-                  关联项目实战（选填）
-                </label>
-                <select value={projectId} onChange={e => setProjectId(e.target.value)} style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-void)', color: 'white' }}>
-                  <option value="">-- 不关联项目实战（普通作品） --</option>
-                  {initialProjects.map((p: any) => (
-                    <option key={p.id} value={p.id}>{p.title}</option>
-                  ))}
-                </select>
-                <p style={{ fontSize: '11px', color: 'var(--text-dim)', marginTop: 4 }}>
-                  关联项目实战后，管理员审核通过会算作“参加项目实战 1 次”（同一项目只计 1 次）。
+            <div style={{ overflowY: 'auto', padding: '36px 40px 40px' }}>
+              <h2 className="ui-title" style={{ fontSize: '1.6rem', marginBottom: '16px', paddingRight: 24 }}>
+                {editingId ? '编辑作品' : '上传新作品'}
+              </h2>
+              {editingId && (
+                <p style={{ color: 'var(--warn)', fontSize: '12px', marginBottom: '16px' }}>
+                  * 修改后需重新经过管理员审核方可展示
                 </p>
-              </div>
+              )}
 
-              <textarea value={content} onChange={e => setContent(e.target.value)} required rows={3} placeholder="创作说明..." style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-void)', color: 'white', resize: 'vertical' }} />
-
-              <div style={{ border: '1px dashed var(--cyan)', padding: '20px', borderRadius: '8px', background: 'rgba(0,212,255,0.05)' }}>
-                <label style={{ display: 'block', marginBottom: '8px', color: 'var(--cyan)', fontWeight: 'bold', fontSize: '14px' }}>上传源文件</label>
-                <p style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 0, marginBottom: 8 }}>
-                  支持 PDF、Markdown（.md）、MP4 视频，单文件不超过 50MB。
-                </p>
+              <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <input
-                  type="file"
-                  accept=".pdf,.md,video/mp4"
-                  onChange={handleFileSelect}
-                  disabled={uploading}
-                  style={{ fontSize: '14px', color: 'var(--text-secondary)' }}
+                  type="text"
+                  value={title}
+                  onChange={e => setTitle(e.target.value)}
+                  required
+                  placeholder="作品标题"
+                  style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-void)', color: 'white', boxSizing: 'border-box' }}
                 />
 
-                <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                  {pendingFile && !uploading && !fileUrl && (
-                    <>
-                      <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{pendingFile.name}</span>
-                      <button
-                        type="button"
-                        onClick={handleConfirmUpload}
-                        style={{ padding: '6px 14px', borderRadius: 6, border: 'none', background: 'var(--cyan)', color: '#05070d', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}
-                      >
-                        确认上传
-                      </button>
-                    </>
-                  )}
+                <select
+                  value={category}
+                  onChange={e => setCategory(e.target.value)}
+                  style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-void)', color: 'white', boxSizing: 'border-box' }}
+                >
+                  <option value="作品集">作品集</option>
+                  <option value="优秀作品">优秀作品</option>
+                  <option value="兼职接单">兼职接单</option>
+                </select>
 
-                  {uploading && (
-                    <div style={{ flex: 1, minWidth: 180 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--warn)', marginBottom: 4 }}>
-                        <span>上传中...</span>
-                        <span>{uploadProgress}%</span>
-                      </div>
-                      <div style={{ width: '100%', height: 6, background: 'var(--border-subtle)', borderRadius: 100, overflow: 'hidden' }}>
-                        <div style={{ width: `${uploadProgress}%`, height: '100%', background: 'var(--cyan)', transition: 'width 0.2s' }} />
-                      </div>
-                    </div>
-                  )}
-
-                  {fileUrl && !uploading && (
-                    <span style={{ fontSize: 12, color: 'var(--green)' }}>✓ 文件已就绪</span>
-                  )}
+                <div>
+                  <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', color: 'var(--text-secondary)' }}>
+                    关联项目实战（选填）
+                  </label>
+                  <select
+                    value={projectId}
+                    onChange={e => setProjectId(e.target.value)}
+                    style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-void)', color: 'white', boxSizing: 'border-box' }}
+                  >
+                    <option value="">-- 不关联项目实战（普通作品） --</option>
+                    {initialProjects.map((p: any) => (
+                      <option key={p.id} value={p.id}>{p.title}</option>
+                    ))}
+                  </select>
+                  <p style={{ fontSize: '11px', color: 'var(--text-dim)', marginTop: 4 }}>
+                    关联项目实战后，管理员审核通过会算作“参加项目实战 1 次”（同一项目只计 1 次）。
+                  </p>
                 </div>
-              </div>
 
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '13px', color: 'var(--text-secondary)', cursor: 'pointer' }}>
-                <input type="checkbox" checked={!isPublic} onChange={e => setIsPublic(!e.target.checked)} />
-                仅作为实战记录不公开（不在作品广场展示）
-              </label>
+                <textarea
+                  value={content}
+                  onChange={e => setContent(e.target.value)}
+                  required
+                  rows={3}
+                  placeholder="创作说明..."
+                  style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-void)', color: 'white', resize: 'vertical', boxSizing: 'border-box' }}
+                />
 
-              <button
-                type="submit"
-                disabled={loading || uploading}
-                style={{
-                  padding: '14px',
-                  background: 'var(--cyan)',
-                  color: '#05070d',
-                  borderRadius: '8px',
-                  fontWeight: 'bold',
-                  fontSize: '16px',
-                  border: 'none',
-                  cursor: loading || uploading ? 'not-allowed' : 'pointer',
-                  marginTop: '8px',
-                  opacity: loading || uploading ? 0.6 : 1,
-                }}
-              >
-                {loading ? '提交中...' : '确认提交'}
-              </button>
-            </form>
+                <div style={{ border: '1px dashed var(--cyan)', padding: '20px', borderRadius: '8px', background: 'rgba(0,212,255,0.05)' }}>
+                  <label style={{ display: 'block', marginBottom: '6px', color: 'var(--cyan)', fontWeight: 'bold', fontSize: '14px' }}>
+                    上传源文件
+                  </label>
+                  <p style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 0, marginBottom: 8 }}>
+                    支持 PDF、Markdown（.md）、MP4 视频，单文件不超过 50MB。
+                  </p>
+                  <input
+                    type="file"
+                    accept=".pdf,.md,video/mp4"
+                    onChange={handleFileSelect}
+                    disabled={uploading}
+                    style={{ fontSize: '14px', color: 'var(--text-secondary)', maxWidth: '100%' }}
+                  />
+
+                  <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    {pendingFile && !uploading && !fileUrl && (
+                      <>
+                        <span style={{ fontSize: 12, color: 'var(--text-secondary)', wordBreak: 'break-all' }}>
+                          {pendingFile.name}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleConfirmUpload}
+                          style={{ padding: '6px 14px', borderRadius: 6, border: 'none', background: 'var(--cyan)', color: '#05070d', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}
+                        >
+                          确认上传
+                        </button>
+                      </>
+                    )}
+
+                    {uploading && (
+                      <div style={{ flex: 1, minWidth: 180 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--warn)', marginBottom: 4 }}>
+                          <span>上传中...</span>
+                          <span>{uploadProgress}%</span>
+                        </div>
+                        <div style={{ width: '100%', height: 6, background: 'var(--border-subtle)', borderRadius: 100, overflow: 'hidden' }}>
+                          <div style={{ width: `${uploadProgress}%`, height: '100%', background: 'var(--cyan)', transition: 'width 0.2s' }} />
+                        </div>
+                      </div>
+                    )}
+
+                    {fileUrl && !uploading && (
+                      <span style={{ fontSize: 12, color: 'var(--green)' }}>✓ 文件已就绪</span>
+                    )}
+                  </div>
+                </div>
+
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '13px', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={!isPublic} onChange={e => setIsPublic(!e.target.checked)} />
+                  仅作为实战记录不公开（不在作品广场展示）
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={loading || uploading}
+                  style={{
+                    padding: '14px',
+                    background: 'var(--cyan)',
+                    color: '#05070d',
+                    borderRadius: '8px',
+                    fontWeight: 'bold',
+                    fontSize: '16px',
+                    border: 'none',
+                    cursor: loading || uploading ? 'not-allowed' : 'pointer',
+                    marginTop: '8px',
+                    opacity: loading || uploading ? 0.6 : 1,
+                  }}
+                >
+                  {loading ? '提交中...' : '确认提交'}
+                </button>
+              </form>
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )
