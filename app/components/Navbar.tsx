@@ -753,8 +753,9 @@ export default function Navbar({
               position: 'fixed',
               inset: 0,
               zIndex: 10050,
-              background: 'rgba(5, 7, 13, 0.86)',
-              backdropFilter: 'blur(14px)',
+              background: 'rgba(5, 7, 13, 0.45)',
+              backdropFilter: 'blur(6px)',
+              WebkitBackdropFilter: 'blur(6px)',
               display: 'flex',
               alignItems: 'flex-start',
               justifyContent: 'center',
@@ -767,11 +768,13 @@ export default function Navbar({
               style={{
                 width: '100%',
                 maxWidth: '1080px',
-                background: 'linear-gradient(180deg, rgba(16, 20, 34, 0.98), rgba(9, 11, 20, 0.98))',
-                border: '1px solid var(--border-glow, rgba(0, 212, 255, 0.28))',
+                background: 'linear-gradient(180deg, rgba(16, 20, 34, 0.68), rgba(9, 11, 20, 0.76))',
+                backdropFilter: 'blur(22px) saturate(140%)',
+                WebkitBackdropFilter: 'blur(22px) saturate(140%)',
+                border: '1px solid rgba(0, 212, 255, 0.28)',
                 borderRadius: '20px',
                 padding: '36px 40px 42px',
-                boxShadow: '0 24px 80px rgba(0, 0, 0, 0.72), 0 0 40px rgba(0, 212, 255, 0.08)',
+                boxShadow: '0 24px 80px rgba(0, 0, 0, 0.55), 0 0 40px rgba(0, 212, 255, 0.12)',
                 position: 'relative',
               }}
             >
@@ -812,12 +815,14 @@ export default function Navbar({
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0',
-                  background: 'var(--bg-void, #070912)',
-                  border: '1px solid var(--border-subtle)',
+                  background: 'rgba(7, 9, 18, 0.62)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
                   borderRadius: '14px',
                   overflow: 'hidden',
                   marginBottom: '24px',
-                  boxShadow: '0 0 0 1px rgba(0, 212, 255, 0.06)',
+                  boxShadow: '0 0 0 1px rgba(0, 212, 255, 0.08)',
                 }}
               >
                 <input
@@ -903,7 +908,7 @@ export default function Navbar({
                         padding: '4px 10px',
                         borderRadius: '100px',
                         border: '1px solid var(--border-subtle)',
-                        background: 'rgba(255,255,255,0.03)',
+                        background: 'rgba(255,255,255,0.05)',
                         color: 'var(--text-secondary)',
                         fontSize: '12px',
                         cursor: 'pointer',
@@ -951,8 +956,8 @@ export default function Navbar({
                     style={{
                       padding: '9px 16px',
                       borderRadius: '10px',
-                      border: '1px solid var(--border-subtle)',
-                      background: 'rgba(255, 255, 255, 0.03)',
+                      border: '1px solid rgba(255, 255, 255, 0.1)',
+                      background: 'rgba(255, 255, 255, 0.05)',
                       color: 'var(--text-secondary)',
                       fontSize: '13px',
                       cursor: 'pointer',
@@ -963,7 +968,7 @@ export default function Navbar({
                       e.currentTarget.style.color = 'var(--text-primary)'
                     }}
                     onMouseLeave={(e) => {
-                      e.currentTarget.style.borderColor = 'var(--border-subtle)'
+                      e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.1)'
                       e.currentTarget.style.color = 'var(--text-secondary)'
                     }}
                   >
@@ -978,7 +983,7 @@ export default function Navbar({
                     padding: '9px 16px',
                     borderRadius: '10px',
                     border: '1px solid rgba(139, 92, 246, 0.45)',
-                    background: 'rgba(139, 92, 246, 0.12)',
+                    background: 'rgba(139, 92, 246, 0.16)',
                     color: 'var(--violet)',
                     fontSize: '13px',
                     fontWeight: 700,
@@ -998,7 +1003,7 @@ export default function Navbar({
                     padding: '9px 16px',
                     borderRadius: '10px',
                     border: '1px solid rgba(0, 212, 255, 0.45)',
-                    background: 'rgba(0, 212, 255, 0.1)',
+                    background: 'rgba(0, 212, 255, 0.14)',
                     color: 'var(--cyan)',
                     fontSize: '13px',
                     fontWeight: 700,
@@ -1032,7 +1037,7 @@ export default function Navbar({
                       padding: '4px 10px',
                       borderRadius: '8px',
                       border: '1px solid rgba(0, 212, 255, 0.35)',
-                      background: 'rgba(0, 212, 255, 0.1)',
+                      background: 'rgba(0, 212, 255, 0.12)',
                       color: 'var(--cyan)',
                       fontSize: '12px',
                       fontWeight: 600,
@@ -1092,8 +1097,10 @@ export default function Navbar({
                     style={{
                       textAlign: 'left',
                       padding: 0,
-                      background: 'var(--surface-card)',
-                      border: '1px solid var(--border-subtle)',
+                      background: 'rgba(18, 22, 38, 0.68)',
+                      backdropFilter: 'blur(10px)',
+                      WebkitBackdropFilter: 'blur(10px)',
+                      border: '1px solid rgba(255, 255, 255, 0.1)',
                       borderRadius: '14px',
                       overflow: 'hidden',
                       cursor: 'pointer',
@@ -1106,7 +1113,7 @@ export default function Navbar({
                       e.currentTarget.style.transform = 'translateY(-2px)'
                     }}
                     onMouseLeave={(e) => {
-                      e.currentTarget.style.borderColor = 'var(--border-subtle)'
+                      e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.1)'
                       e.currentTarget.style.transform = 'translateY(0)'
                     }}
                   >
