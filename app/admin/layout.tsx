@@ -19,6 +19,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   if (!isSuperAdmin && !isAdmin) redirect('/login')
 
+  const { count: pendingReviewNoticeCount } = await supabase
+    .from('notifications')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', user.id)
+    .eq('type', 'review')
+    .eq('is_read', false)
+
   return (
     <div className={styles.adminLayout}>
       <script dangerouslySetInnerHTML={{ __html: `
@@ -83,6 +90,42 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <div className={styles.topbarTitle}>后台管理系统</div>
           </div>
           <div className={styles.userInfo} style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <Link
+              href="/admin/review"
+              style={{
+                position: 'relative',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '6px 12px',
+                borderRadius: 100,
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--text-primary)',
+                textDecoration: 'none',
+                fontSize: 13,
+              }}
+            >
+              🔔 待审核
+              {pendingReviewNoticeCount ? (
+                <span
+                  style={{
+                    minWidth: 18,
+                    height: 18,
+                    padding: '0 5px',
+                    borderRadius: 100,
+                    background: 'var(--warn)',
+                    color: '#05070d',
+                    fontSize: 11,
+                    fontWeight: 800,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {pendingReviewNoticeCount > 99 ? '99+' : pendingReviewNoticeCount}
+                </span>
+              ) : null}
+            </Link>
             <span style={{ color: isSuperAdmin ? '#ffd700' : 'var(--cyan)' }}>
               👤 {isSuperAdmin ? '超级管理员' : '普通管理员'}
             </span>

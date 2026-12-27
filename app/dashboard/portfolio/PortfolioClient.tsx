@@ -112,10 +112,25 @@ export default function PortfolioClient({
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+
+    const lowerName = file.name.toLowerCase()
+    const allowed =
+      lowerName.endsWith('.pdf') ||
+      lowerName.endsWith('.md') ||
+      lowerName.endsWith('.mp4') ||
+      file.type === 'video/mp4'
+
+    if (!allowed) {
+      toast.error('仅支持 PDF、Markdown（.md）、MP4 视频')
+      e.target.value = ''
+      return
+    }
+
     if (file.size > 50 * 1024 * 1024) {
       toast.error('文件不能超过 50MB')
       return
     }
+
     setPendingFile(file)
     setFileUrl('')
     setUploadProgress(0)
@@ -148,10 +163,18 @@ export default function PortfolioClient({
         return
       }
 
+      const lowerName = file.name.toLowerCase()
+      const isMd = lowerName.endsWith('.md')
+      const isPdf = lowerName.endsWith('.pdf')
+
       const ext = file.name.split('.').pop() || 'bin'
       const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${ext}`
       const encodedName = encodeURIComponent(fileName)
       const uploadUrl = `${supabaseUrl}/storage/v1/object/portfolio-files/${encodedName}`
+
+      const contentType = isMd
+        ? 'text/markdown; charset=utf-8'
+        : (file.type || 'application/octet-stream')
 
       await new Promise<void>((resolve, reject) => {
         const xhr = new XMLHttpRequest()
@@ -160,7 +183,7 @@ export default function PortfolioClient({
         if (anonKey) xhr.setRequestHeader('apikey', anonKey)
         xhr.setRequestHeader('x-upsert', 'true')
         xhr.setRequestHeader('cache-control', '3600')
-        xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream')
+        xhr.setRequestHeader('Content-Type', contentType)
         xhr.timeout = 10 * 60 * 1000
 
         xhr.upload.onprogress = (ev) => {
@@ -190,7 +213,7 @@ export default function PortfolioClient({
 
       const { data } = supabase.storage.from('portfolio-files').getPublicUrl(fileName)
       setFileUrl(data.publicUrl)
-      setFileType(file.type.includes('pdf') ? 'pdf' : 'video')
+      setFileType(isPdf ? 'pdf' : isMd ? 'md' : 'video')
       setPendingFile(null)
       setUploadProgress(100)
       toast.success('文件上传成功')
@@ -323,9 +346,12 @@ export default function PortfolioClient({
 
               <div style={{ border: '1px dashed var(--cyan)', padding: '20px', borderRadius: '8px', background: 'rgba(0,212,255,0.05)' }}>
                 <label style={{ display: 'block', marginBottom: '8px', color: 'var(--cyan)', fontWeight: 'bold', fontSize: '14px' }}>上传源文件</label>
+                <p style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 0, marginBottom: 8 }}>
+                  支持 PDF、Markdown（.md）、MP4 视频，单文件不超过 50MB。
+                </p>
                 <input
                   type="file"
-                  accept=".pdf,video/mp4"
+                  accept=".pdf,.md,video/mp4"
                   onChange={handleFileSelect}
                   disabled={uploading}
                   style={{ fontSize: '14px', color: 'var(--text-secondary)' }}
