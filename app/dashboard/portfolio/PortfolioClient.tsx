@@ -174,8 +174,10 @@ export default function PortfolioClient({
       const uploadUrl = `${supabaseUrl}/storage/v1/object/portfolio-files/${encodedName}`
 
       const contentType = isMd
-        ? 'text/markdown; charset=utf-8'
-        : (file.type || 'application/octet-stream')
+        ? 'text/plain'
+        : isPdf
+          ? 'application/pdf'
+          : (file.type || 'video/mp4')
 
       await new Promise<void>((resolve, reject) => {
         const xhr = new XMLHttpRequest()
