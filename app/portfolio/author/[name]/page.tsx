@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
+import FollowButton from './FollowButton';
 
 export const instant = false;
 
@@ -20,6 +21,8 @@ export default async function AuthorPage(props: { params: Promise<{ name: string
   const params = await props.params;
   const routeParam = decodeURIComponent(params.name || '');
   const supabase = await createClient();
+
+  const { data: { user: currentUser } } = await supabase.auth.getUser();
 
   const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(routeParam);
 
@@ -68,6 +71,39 @@ export default async function AuthorPage(props: { params: Promise<{ name: string
     console.error('查询作者信息失败:', err);
   }
 
+  let followersCount = 0;
+  let followingCount = 0;
+  let isFollowing = false;
+
+  if (profile?.id) {
+    try {
+      const [followersRes, followingRes, followStateRes] = await Promise.all([
+        supabase
+          .from('follows')
+          .select('id', { count: 'exact', head: true })
+          .eq('following_id', profile.id),
+        supabase
+          .from('follows')
+          .select('id', { count: 'exact', head: true })
+          .eq('follower_id', profile.id),
+        currentUser && currentUser.id !== profile.id
+          ? supabase
+              .from('follows')
+              .select('id')
+              .eq('follower_id', currentUser.id)
+              .eq('following_id', profile.id)
+              .maybeSingle()
+          : Promise.resolve({ data: null }),
+      ]);
+
+      followersCount = followersRes.count || 0;
+      followingCount = followingRes.count || 0;
+      isFollowing = !!followStateRes.data;
+    } catch (err) {
+      console.error('查询关注信息失败:', err);
+    }
+  }
+
   const groupIds = Array.from(new Set(courses.map((c: any) => c.group_id).filter(Boolean)));
   const groupMap: Record<string, string> = {};
   if (groupIds.length > 0) {
@@ -81,6 +117,7 @@ export default async function AuthorPage(props: { params: Promise<{ name: string
   const displayBio = profile?.bio || '热爱AIGC';
   const displayAvatar = profile?.avatar_url || null;
   const totalLikes = items.reduce((sum, item) => sum + (item.likes_count || 0), 0);
+  const isSelf = !!currentUser && !!profile?.id && currentUser.id === profile.id;
 
   return (
     <main className="page-container" style={{ paddingTop: 120, paddingBottom: 80 }}>
@@ -127,14 +164,37 @@ export default async function AuthorPage(props: { params: Promise<{ name: string
         </div>
 
         <div style={{ flex: 1, minWidth: 240 }}>
-          <h1 style={{ fontSize: '2.5rem', fontFamily: 'Syne, sans-serif', fontWeight: 900, color: 'var(--text-primary)', marginBottom: 12, letterSpacing: '-0.02em' }}>
-            {displayName}
-          </h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginBottom: 12 }}>
+            <h1 style={{ fontSize: '2.5rem', fontFamily: 'Syne, sans-serif', fontWeight: 900, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em' }}>
+              {displayName}
+            </h1>
+            {profile?.id && !isSelf && (
+              <FollowButton
+                targetUserId={profile.id}
+                initialIsFollowing={isFollowing}
+                targetUsername={profile.username || profile.id}
+              />
+            )}
+            {isSelf && (
+              <span
+                style={{
+                  fontSize: 12,
+                  padding: '4px 12px',
+                  borderRadius: 100,
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-dim)',
+                }}
+              >
+                这是你的主页
+              </span>
+            )}
+          </div>
+
           <p style={{ fontSize: 15, color: 'var(--text-secondary)', marginBottom: 24 }}>
             {displayBio}
           </p>
 
-          <div style={{ display: 'flex', gap: 32, fontSize: 14, color: 'var(--text-primary)', marginBottom: 24, fontFamily: 'Orbitron, sans-serif', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 28, fontSize: 14, color: 'var(--text-primary)', marginBottom: 8, fontFamily: 'Orbitron, sans-serif', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 20, fontWeight: 700 }}>{items.length}</span>
               <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>作品</span>
@@ -146,6 +206,14 @@ export default async function AuthorPage(props: { params: Promise<{ name: string
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 20, fontWeight: 700 }}>{totalLikes}</span>
               <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>获赞</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontSize: 20, fontWeight: 700 }}>{followersCount}</span>
+              <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>粉丝</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontSize: 20, fontWeight: 700 }}>{followingCount}</span>
+              <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>关注</span>
             </div>
           </div>
         </div>

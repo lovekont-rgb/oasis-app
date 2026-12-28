@@ -22,8 +22,9 @@ export async function toggleFollow(targetUserId: string, isFollowing: boolean, t
       .insert({ follower_id: user.id, following_id: targetUserId });
     if (error) return { success: false, error: error.message };
   }
-  
+
   revalidatePath(`/portfolio/author/${targetUsername}`);
+  revalidatePath(`/portfolio/author/${targetUserId}`);
   revalidatePath('/dashboard');
   return { success: true };
 }
