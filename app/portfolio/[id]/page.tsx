@@ -2,6 +2,7 @@ import Image from 'next/image'
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
+import { isOwnerEmail } from '@/lib/auth/constants';
 import DetailInteraction from './DetailInteraction';
 
 export const instant = false;
@@ -10,8 +11,38 @@ export default async function PortfolioDetailPage({ params }: { params: Promise<
   const { id } = await params;
   const supabase = await createClient();
 
+  const { data: { user } } = await supabase.auth.getUser();
+
   const { data: item } = await supabase.from('portfolios').select('*').eq('id', id).single();
   if (!item) notFound();
+
+  const isOwner = !!user && item.user_id === user.id;
+  let isAdmin = false;
+  if (user) {
+    if (isOwnerEmail(user.email)) {
+      isAdmin = true;
+    } else {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single();
+      isAdmin = profile?.role === 'admin';
+    }
+  }
+
+  const isPublicApproved = item.status === 'approved' && item.is_public !== false;
+  if (!isPublicApproved && !isOwner && !isAdmin) {
+    notFound();
+  }
+
+  const rawFileUrl = String(item.file_url || '').trim();
+  const safeFileUrl =
+    rawFileUrl.startsWith('/') ||
+    rawFileUrl.startsWith('https://') ||
+    rawFileUrl.startsWith('http://')
+      ? rawFileUrl
+      : '';
 
   const { data: author } = await supabase.from('profiles').select('avatar_url, username, bio').eq('id', item.user_id).single();
 
@@ -22,7 +53,6 @@ export default async function PortfolioDetailPage({ params }: { params: Promise<
 
   const { data: comments } = await supabase.from('portfolio_comments').select('*').eq('portfolio_id', id).order('created_at', { ascending: false });
 
-  const { data: { user } } = await supabase.auth.getUser();
   let userInteracts: any[] = [];
   if (user) {
     const { data } = await supabase.from('portfolio_interactions').select('*').eq('portfolio_id', id).eq('user_id', user.id);
@@ -33,16 +63,19 @@ export default async function PortfolioDetailPage({ params }: { params: Promise<
 
   return (
     <main className="page-container" style={{ paddingTop: 60 }}>
-      
-      {/* 👇 替换为通用响应式类 */}
       <div className="responsive-grid">
-        
         <div>
           <div style={{ width: '100%', borderRadius: 16, overflow: 'hidden', background: '#000', marginBottom: 32, border: '1px solid var(--border-subtle)' }}>
-            {item.file_type === 'video' ? (
-              <video src={item.file_url} controls style={{ width: '100%', display: 'block' }} />
+            {safeFileUrl ? (
+              item.file_type === 'video' ? (
+                <video src={safeFileUrl} controls style={{ width: '100%', display: 'block' }} />
+              ) : (
+                <iframe src={safeFileUrl} style={{ width: '100%', height: '60vh', border: 'none' }} />
+              )
             ) : (
-              <iframe src={item.file_url} style={{ width: '100%', height: '60vh', border: 'none' }} />
+              <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-dim)' }}>
+                暂无可预览文件
+              </div>
             )}
           </div>
           <h1 style={{ fontSize: 'clamp(2rem, 5vw, 2.5rem)', fontFamily: 'Syne, sans-serif', fontWeight: 800, marginBottom: 16, color: 'var(--text-primary)' }}>{item.title}</h1>
@@ -54,7 +87,6 @@ export default async function PortfolioDetailPage({ params }: { params: Promise<
           </div>
         </div>
 
-        {/* 👇 加上 sticky-sidebar 类 */}
         <div className="sticky-sidebar">
           <div className="ui-card" style={{ padding: 24, textAlign: 'center', marginBottom: 24 }}>
             <Link href={`/portfolio/author/${authorLink}`} style={{ textDecoration: 'none', display: 'block' }}>
@@ -81,6 +113,7 @@ export default async function PortfolioDetailPage({ params }: { params: Promise<
             initialComments={comments || []}
             userInteracts={userInteracts}
             currentUser={user}
+            isAdmin={isAdmin}
           />
         </div>
       </div>

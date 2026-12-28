@@ -14,7 +14,7 @@ export default async function AdminPortfolioPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '32px' }}>
         <div>
           <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)' }}>作品广场管理</h1>
-          <p style={{ color: 'var(--text-secondary)', marginTop: '4px' }}>管理全站所有作品，可直接进行审核或编辑。</p>
+          <p style={{ color: 'var(--text-secondary)', marginTop: '4px' }}>管理全站所有作品，可直接进行审核、编辑或进入详情页管理评论。</p>
         </div>
         <Link href="/admin/portfolio/new" style={{ padding: '10px 24px', background: 'var(--cyan)', color: '#05070d', borderRadius: '8px', fontWeight: 'bold', textDecoration: 'none' }}>
           + 管理员发布作品
@@ -52,9 +52,7 @@ export default async function AdminPortfolioPage() {
                   </span>
                 </td>
                 <td style={{ padding: '16px', textAlign: 'right' }}>
-                  <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                    
-                    {/* 👇 如果是待审核，显示通过和驳回按钮 */}
+                  <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                     {item.status === 'pending' && (
                       <>
                         <form action={approvePortfolioForm}>
@@ -68,6 +66,10 @@ export default async function AdminPortfolioPage() {
                         </form>
                       </>
                     )}
+
+                    <Link href={`/portfolio/${item.id}`} style={{ padding: '6px 12px', border: '1px solid rgba(255,215,0,0.45)', color: '#ffd700', borderRadius: '6px', textDecoration: 'none', fontSize: '12px' }}>
+                      评论管理
+                    </Link>
 
                     <Link href={`/admin/portfolio/${item.id}`} style={{ padding: '6px 12px', border: '1px solid var(--cyan)', color: 'var(--cyan)', borderRadius: '6px', textDecoration: 'none', fontSize: '12px' }}>编辑</Link>
                     
