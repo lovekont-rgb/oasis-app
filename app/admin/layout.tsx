@@ -70,8 +70,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <Link href="/admin/users" className={styles.menuItem}>👥 用户权限管理</Link>
           )}
 
-          <div className={styles.menuTitle}>核心内容管理</div>
+          <div className={styles.menuTitle}>提示词模块</div>
           <Link href="/admin/prompt-engineering" className={styles.menuItem}>📐 提示词工程配置</Link>
+          <Link href="/admin/prompts" className={styles.menuItem}>📝 基础模板管理</Link>
+          <Link href="/admin/prompt-library" className={styles.menuItem}>🖼️ 瀑布流提示词库</Link>
+
+          <div className={styles.menuTitle}>核心内容管理</div>
           <Link href="/admin/tools" className={styles.menuItem}>🛠️ 工具矩阵</Link>
           <Link href="/admin/course-groups" className={styles.menuItem}>🗂️ 课程大模块管理</Link>
           <Link href="/admin/courses" className={styles.menuItem}>🎓 课程与资源</Link>
@@ -81,7 +85,6 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
           <div className={styles.menuTitle}>教学与互动管理</div>
           <Link href="/admin/paths" className={styles.menuItem}>🛣️ 学习路径配置</Link>
-          <Link href="/admin/prompt-library" className={styles.menuItem}>🖼️ 瀑布流提示词库</Link>
           <Link href="/admin/project-details" className={styles.menuItem}>📋 项目详情配置</Link>
           <Link href="/admin/portfolio" className={styles.menuItem}>🎨 作品广场管理</Link>
           <Link href="/admin/weekly" className={styles.menuItem}>📰 AI 周刊管理</Link>
