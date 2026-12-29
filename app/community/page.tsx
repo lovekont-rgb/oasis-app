@@ -6,26 +6,26 @@ export const instant = false
 
 export default async function CommunityPage() {
   const supabase = await createClient()
-  
-  // 拉取所有板块数据
-  const [ 
-    { data: prompts }, 
-    { data: works }, 
-    { data: weekly }, 
-    { data: faqs } 
+
+  // 提示词推荐改读主库 prompt_library，不再读旧 prompts 表
+  const [
+    { data: prompts },
+    { data: works },
+    { data: weekly },
+    { data: faqs },
   ] = await Promise.all([
-    supabase.from('prompts').select('*').limit(4),
+    supabase.from('prompt_library').select('id, title, content, likes').order('id', { ascending: false }).limit(4),
     supabase.from('community_works').select('*').order('id', { ascending: false }).limit(4),
-    supabase.from('community_weekly').select('*').order('sort_order', { ascending: false }).limit(4), // 👈 获取4条周刊
-    supabase.from('community_faqs').select('*').order('sort_order', { ascending: false })
+    supabase.from('community_weekly').select('*').order('sort_order', { ascending: false }).limit(4),
+    supabase.from('community_faqs').select('*').order('sort_order', { ascending: false }),
   ])
 
   const cardContainerStyle = {
-    display: 'grid', 
-    gridTemplateColumns: 'minmax(280px, 1fr) 2fr', 
-    gap: '40px', 
-    padding: '40px', 
-    alignItems: 'start'
+    display: 'grid',
+    gridTemplateColumns: 'minmax(280px, 1fr) 2fr',
+    gap: '40px',
+    padding: '40px',
+    alignItems: 'start',
   }
 
   return (
@@ -39,7 +39,7 @@ export default async function CommunityPage() {
       </p>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
-        
+
         {/* 1. 提示词库 */}
         <div className="ui-card" style={cardContainerStyle}>
           <div>
@@ -48,10 +48,17 @@ export default async function CommunityPage() {
               <span className={styles.badgeNum}>{prompts?.length || 0} 条推荐</span>
             </div>
             <p className={styles.cardDesc}>按场景分类，复制即用。每个提示词附带适用模型和输出示例说明。</p>
-            <Link href="/prompts" className={styles.tag} style={{ display: 'inline-block', marginTop: '16px', textDecoration: 'none' }}>
-              前往完整提示词库 →
-            </Link>
+
+            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '16px' }}>
+              <Link href="/prompt-library" className={styles.tag} style={{ display: 'inline-block', textDecoration: 'none' }}>
+                前往完整提示词库 →
+              </Link>
+              <Link href="/prompts" className={styles.tag} style={{ display: 'inline-block', textDecoration: 'none' }}>
+                提示词工程（公式/模板）→
+              </Link>
+            </div>
           </div>
+
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
             {prompts?.map((p) => (
               <div key={p.id} style={{ background: 'var(--bg-void)', padding: '16px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
@@ -59,6 +66,9 @@ export default async function CommunityPage() {
                 <p style={{ fontSize: '13px', color: 'var(--text-dim)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{p.content}</p>
               </div>
             ))}
+            {(!prompts || prompts.length === 0) && (
+              <p style={{ fontSize: '13px', color: 'var(--text-dim)', margin: 0 }}>暂无提示词推荐，去提示词库看看。</p>
+            )}
           </div>
         </div>
 
@@ -85,7 +95,7 @@ export default async function CommunityPage() {
           </div>
         </Link>
 
-        {/* 3. AI 周刊 (恢复 4 条展示 + 左侧入口) */}
+        {/* 3. AI 周刊 */}
         <div className="ui-card" style={cardContainerStyle}>
           <div>
             <div className={styles.cardHeader}>
@@ -99,15 +109,19 @@ export default async function CommunityPage() {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {weekly?.map((item) => (
-              <Link 
-                key={item.id} 
+              <Link
+                key={item.id}
                 href={`/community/weekly/${item.id}`}
-                style={{ 
-                  textDecoration: 'none', display: 'flex', gap: '20px', 
-                  background: 'rgba(255,255,255,0.02)', padding: '16px', 
-                  borderRadius: '8px', border: '1px solid transparent',
-                  transition: '0.3s'
-                }} 
+                style={{
+                  textDecoration: 'none',
+                  display: 'flex',
+                  gap: '20px',
+                  background: 'rgba(255,255,255,0.02)',
+                  padding: '16px',
+                  borderRadius: '8px',
+                  border: '1px solid transparent',
+                  transition: '0.3s',
+                }}
                 className="hover-card"
               >
                 <span style={{ fontFamily: 'Orbitron', color: 'var(--cyan)', flexShrink: 0 }}>{item.vol}</span>
@@ -121,7 +135,7 @@ export default async function CommunityPage() {
           </div>
         </div>
 
-                {/* 4. 问答与互助 */}
+        {/* 4. 问答与互助 */}
         <div className="ui-card" style={cardContainerStyle}>
           <div>
             <div className={styles.cardHeader}>
@@ -134,11 +148,10 @@ export default async function CommunityPage() {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {faqs?.map((faq) => (
-              // 👇 这里把 details 换成了 Link，点击直接跳转到对应的锚点
-              <Link 
-                key={faq.id} 
+              <Link
+                key={faq.id}
                 href={`/community/qa#faq-${faq.id}`}
-                className="ui-card" 
+                className="ui-card"
                 style={{ padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', textDecoration: 'none', transition: '0.3s' }}
               >
                 <span style={{ fontSize: '16px', fontWeight: 'bold', color: 'var(--text-primary)' }}>{faq.question}</span>

@@ -8,21 +8,23 @@ import styles from './library.module.css'
 import type { PromptCategory, PromptLibraryItem } from './types'
 import { toggleInteraction } from './actions'
 
+const MAX_VISIBLE = 200
+
 export default function LibraryClient({
   initialPrompts,
   categories,
   interactions,
-  userId
+  userId,
 }: {
   initialPrompts: PromptLibraryItem[]
   categories: PromptCategory[]
   interactions: { prompt_id: number, type: string }[]
   userId: string | null
 }) {
-  const [activeCat, setActiveCat] = useState<string>('all')
+  const [activeCat, setActiveCat] = useState<string>('featured')
   const [expandedCats, setExpandedCats] = useState<string[]>([])
   const [copiedId, setCopiedId] = useState<number | null>(null)
-  
+
   const [userActions, setUserActions] = useState<{ [key: number]: { liked: boolean, collected: boolean } }>(() => {
     const map: { [key: number]: { liked: boolean, collected: boolean } } = {}
     interactions.forEach(i => {
@@ -50,10 +52,19 @@ export default function LibraryClient({
     return map
   }, [initialPrompts])
 
-  const filteredPrompts = initialPrompts.filter((p) => {
-    if (activeCat === 'all') return p.likes > 3000
-    return (p.tags?.[0]?.trim() === activeCat) || (p.category?.trim() === activeCat)
-  })
+  const filteredPrompts = useMemo(() => {
+    if (activeCat === 'featured') {
+      return initialPrompts.filter(p => (p.likes || 0) > 3000)
+    }
+    if (activeCat === 'all') {
+      return initialPrompts
+    }
+    return initialPrompts.filter(p =>
+      (p.tags?.[0]?.trim() === activeCat) || (p.category?.trim() === activeCat)
+    )
+  }, [initialPrompts, activeCat])
+
+  const visiblePrompts = filteredPrompts.slice(0, MAX_VISIBLE)
 
   const handleCopy = async (id: number, content: string) => {
     await navigator.clipboard.writeText(content)
@@ -64,10 +75,10 @@ export default function LibraryClient({
 
   const handleAction = async (id: number, type: 'like' | 'collect') => {
     if (!userId) return toast.warning('请先登录再操作！')
-    
+
     const currentAction = userActions[id] || { liked: false, collected: false }
     const currentCount = counts[id] || { likes: 0, collects: 0 }
-    
+
     setUserActions(prev => ({
       ...prev,
       [id]: { ...currentAction, [type === 'like' ? 'liked' : 'collected']: !currentAction[type === 'like' ? 'liked' : 'collected'] }
@@ -101,7 +112,7 @@ export default function LibraryClient({
   }
 
   const PREFERRED_ORDER = ['AI画图', '文案生成', '科研帮助', '代码开发', '休闲娱乐', '语言学习', '学业辅导', '教师教学', 'Office系列', '礼物挑选']
-  
+
   const sortedRootNames = Object.keys(tree).sort((a, b) => {
     const idxA = PREFERRED_ORDER.indexOf(a)
     const idxB = PREFERRED_ORDER.indexOf(b)
@@ -120,8 +131,20 @@ export default function LibraryClient({
 
         <ul style={{ listStyle: 'none', padding: 0 }}>
           <li style={{ marginBottom: '8px' }}>
-            <div onClick={() => setActiveCat('all')} className={`${styles.menuItem} ${activeCat === 'all' ? styles.menuItemActive : ''}`}>
+            <div
+              onClick={() => setActiveCat('featured')}
+              className={`${styles.menuItem} ${activeCat === 'featured' ? styles.menuItemActive : ''}`}
+            >
               <span style={{ marginRight: '8px' }}>⭐</span>精选推荐
+            </div>
+          </li>
+
+          <li style={{ marginBottom: '8px' }}>
+            <div
+              onClick={() => setActiveCat('all')}
+              className={`${styles.menuItem} ${activeCat === 'all' ? styles.menuItemActive : ''}`}
+            >
+              <span style={{ marginRight: '8px' }}>📚</span>全部提示词
             </div>
           </li>
 
@@ -131,19 +154,27 @@ export default function LibraryClient({
 
             return (
               <li key={rootName} style={{ marginBottom: '8px' }}>
-                <div onClick={() => toggleExpand(rootName)} className={styles.menuItem} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div
+                  onClick={() => toggleExpand(rootName)}
+                  className={styles.menuItem}
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+                >
                   <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <span>{getIcon(rootName)}</span>
                     {rootName}
                   </span>
                   <span style={{ fontSize: '12px', color: 'var(--cyan)', transition: 'transform 0.3s ease', transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)' }}>▶</span>
                 </div>
-                
+
                 {isExpanded && (
                   <ul style={{ listStyle: 'none', padding: '0 0 0 32px', marginTop: '4px' }}>
                     {childList.map((childName) => (
                       <li key={childName}>
-                        <div onClick={() => setActiveCat(childName)} className={`${styles.menuItem} ${activeCat === childName ? styles.menuItemActive : ''}`} style={{ fontSize: '13px', padding: '8px 12px' }}>
+                        <div
+                          onClick={() => setActiveCat(childName)}
+                          className={`${styles.menuItem} ${activeCat === childName ? styles.menuItemActive : ''}`}
+                          style={{ fontSize: '13px', padding: '8px 12px' }}
+                        >
                           {childName}
                         </div>
                       </li>
@@ -157,8 +188,24 @@ export default function LibraryClient({
       </aside>
 
       <div style={{ flex: 1, minWidth: 0, width: '100%' }}>
+        {filteredPrompts.length > visiblePrompts.length && (
+          <div
+            style={{
+              marginBottom: 16,
+              padding: '10px 14px',
+              borderRadius: 10,
+              border: '1px solid var(--border-subtle)',
+              background: 'rgba(0, 212, 255, 0.05)',
+              color: 'var(--text-secondary)',
+              fontSize: 13,
+            }}
+          >
+            当前共 {filteredPrompts.length} 条，默认展示前 {MAX_VISIBLE} 条。可使用左侧分类缩小范围，或到搜索页按关键词查找。
+          </div>
+        )}
+
         <div className={styles.masonryGrid}>
-          {filteredPrompts.map((prompt) => {
+          {visiblePrompts.map((prompt) => {
             const acts = userActions[prompt.id] || { liked: false, collected: false }
             const cnts = counts[prompt.id] || { likes: prompt.likes, collects: prompt.collects }
 
@@ -197,7 +244,12 @@ export default function LibraryClient({
             )
           })}
         </div>
-        {filteredPrompts.length === 0 && <p style={{ color: 'var(--text-dim)', marginTop: '20px' }}>该分类下暂无提示词。</p>}
+
+        {filteredPrompts.length === 0 && (
+          <p style={{ color: 'var(--text-dim)', marginTop: '20px' }}>
+            {activeCat === 'featured' ? '暂无精选提示词，请切换到“全部提示词”或左侧分类查看。' : '该分类下暂无提示词。'}
+          </p>
+        )}
       </div>
     </div>
   )
