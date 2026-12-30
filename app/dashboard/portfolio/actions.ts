@@ -3,23 +3,48 @@
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 
+function cleanPortfolioPayload(data: any) {
+  return {
+    title: String(data?.title ?? '').trim(),
+    category: String(data?.category ?? '作品集').trim() || '作品集',
+    content: String(data?.content ?? '').trim(),
+    file_url: String(data?.file_url ?? '').trim(),
+    file_type: String(data?.file_type ?? '').trim(),
+    project_id: data?.project_id ? Number(data.project_id) : null,
+    is_public: data?.is_public !== false,
+    cover_url: data?.cover_url ? String(data.cover_url) : null,
+  }
+}
+
 export async function createMyPortfolio(data: any) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) return { success: false, error: '未登录' }
 
-  const { data: profile } = await supabase.from('profiles').select('is_muted').eq('id', user.id).single()
-  if (profile?.is_muted) return { success: false, error: '您的账号已被禁言。' }
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('is_muted, is_banned, username')
+    .eq('id', user.id)
+    .single()
+
+  if (profile?.is_muted || profile?.is_banned) {
+    return { success: false, error: '您的账号已被禁言或封禁。' }
+  }
+
+  const payload = cleanPortfolioPayload(data)
+  if (!payload.title || !payload.file_url) {
+    return { success: false, error: '请填写标题并上传文件' }
+  }
 
   const { data: inserted, error } = await supabase
     .from('portfolios')
     .insert({
-      ...data,
+      ...payload,
       user_id: user.id,
+      author_name: profile?.username || user.email?.split('@')[0] || '匿名用户',
       status: 'pending',
       approved_at: null,
-      is_public: data.is_public !== false,
     })
     .select('id')
     .single()
@@ -29,7 +54,7 @@ export async function createMyPortfolio(data: any) {
   try {
     await supabase.rpc('notify_admins', {
       p_type: 'pending_portfolio',
-      p_content: `作品：${data?.title || '未命名'}`,
+      p_content: `作品：${payload.title || '未命名'}`,
       p_ref_id: inserted?.id ?? null,
     })
   } catch {}
@@ -46,13 +71,28 @@ export async function updateMyPortfolio(id: number, data: any) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { success: false, error: '未登录' }
 
-  const { error } = await supabase.from('portfolios')
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('is_muted, is_banned')
+    .eq('id', user.id)
+    .single()
+
+  if (profile?.is_muted || profile?.is_banned) {
+    return { success: false, error: '您的账号已被禁言或封禁。' }
+  }
+
+  const payload = cleanPortfolioPayload(data)
+  if (!payload.title || !payload.file_url) {
+    return { success: false, error: '请填写标题并上传文件' }
+  }
+
+  const { error } = await supabase
+    .from('portfolios')
     .update({
-      ...data,
+      ...payload,
       status: 'pending',
       reject_reason: null,
       approved_at: null,
-      is_public: data.is_public !== false,
     })
     .eq('id', id)
     .eq('user_id', user.id)
@@ -62,7 +102,7 @@ export async function updateMyPortfolio(id: number, data: any) {
   try {
     await supabase.rpc('notify_admins', {
       p_type: 'pending_portfolio',
-      p_content: `作品（修改）：${data?.title || '未命名'}`,
+      p_content: `作品（修改）：${payload.title || '未命名'}`,
       p_ref_id: id,
     })
   } catch {}

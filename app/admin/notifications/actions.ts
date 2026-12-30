@@ -2,13 +2,15 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { requireAdmin } from '@/lib/auth/require-admin';
 
 export async function sendBroadcast(
   formData: FormData,
 ): Promise<{ success: boolean; error?: string; count?: number }> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { success: false, error: '未登录' };
+  const admin = await requireAdmin();
+  if (!admin.ok) {
+    return { success: false, error: admin.error };
+  }
 
   const title = String(formData.get('title') ?? '').trim();
   const content = String(formData.get('content') ?? '').trim();
@@ -28,6 +30,7 @@ export async function sendBroadcast(
     return { success: false, error: '跳转链接必须以 / 开头（站内路径）' };
   }
 
+  const supabase = await createClient();
   const { data, error } = await supabase.rpc('notify_broadcast', {
     p_title: title,
     p_content: content,
