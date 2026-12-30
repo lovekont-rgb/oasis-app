@@ -11,31 +11,105 @@ export const metadata: Metadata = {
   description: '汇集各类型高质量 AIGC 提示词，附带效果图与标签，点击即可复制直接投入实战。涵盖 Midjourney、ChatGPT 等主流模型。',
 }
 
-export default async function PromptLibraryPage() {
+const PAGE_SIZE = 24
+
+function normalizeCat(raw?: string) {
+  const value = String(raw || '').trim()
+  return value || 'featured'
+}
+
+export default async function PromptLibraryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ cat?: string; page?: string }>
+}) {
+  const sp = await searchParams
+  const activeCat = normalizeCat(sp.cat)
+  const rawPage = Number(sp.page || '1')
+  const requestedPage = Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1
+
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
-  let allPrompts: any[] = []
-  let page = 0
-  const pageSize = 1000
+  // 1. 轻量拉取分类树字段（只取 tags/category），不再把全表正文和图片塞给客户端
+  let metaRows: { tags?: string[] | null; category?: string | null }[] = []
+  let metaPage = 0
+  const metaBatchSize = 1000
+
   while (true) {
     const { data } = await supabase
       .from('prompt_library')
-      .select('*')
-      .order('id', { ascending: false })
-      .range(page * pageSize, (page + 1) * pageSize - 1)
+      .select('tags, category')
+      .range(metaPage * metaBatchSize, (metaPage + 1) * metaBatchSize - 1)
+
     if (!data || data.length === 0) break
-    allPrompts = [...allPrompts, ...data]
-    if (data.length < pageSize) break
-    page++
+    metaRows = [...metaRows, ...data]
+    if (data.length < metaBatchSize) break
+    metaPage++
   }
 
-  const { data: categories } = await supabase.from('prompt_categories').select('*').order('sort_order')
-  let interactions: { prompt_id: number, type: string }[] = []
-  if (user) {
-    const { data } = await supabase.from('prompt_interactions').select('prompt_id, type').eq('user_id', user.id)
+  const treeMap: Record<string, Set<string>> = {}
+  metaRows.forEach((p) => {
+    const parent = p.tags?.[0]?.trim() || '未分类'
+    const child = p.category?.trim() || parent
+    if (!treeMap[parent]) treeMap[parent] = new Set()
+    treeMap[parent].add(child)
+  })
+
+  const tree: Record<string, string[]> = {}
+  Object.entries(treeMap).forEach(([parent, children]) => {
+    tree[parent] = Array.from(children)
+  })
+
+  // 2. 当前分类的提示词总数
+  const buildBaseQuery = () => {
+    let query = supabase
+      .from('prompt_library')
+      .select('*', { count: 'exact' })
+
+    if (activeCat === 'featured') {
+      query = query.gt('likes', 3000)
+    } else if (activeCat !== 'all') {
+      const escaped = JSON.stringify(activeCat)
+      query = query.or(`category.eq.${escaped},tags.cs.{${escaped}}`)
+    }
+
+    return query
+  }
+
+  const { count: totalCountRaw } = await buildBaseQuery()
+    .order('id', { ascending: false })
+    .range(0, 0)
+
+  const totalCount = totalCountRaw || 0
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
+  const page = Math.min(requestedPage, totalPages)
+  const from = (page - 1) * PAGE_SIZE
+  const to = from + PAGE_SIZE - 1
+
+  // 3. 服务端分页查询当前页
+  const { data: pagedPrompts } = await buildBaseQuery()
+    .order('id', { ascending: false })
+    .range(from, to)
+
+  const currentPrompts = (pagedPrompts || []) as PromptLibraryItem[]
+  const currentIds = currentPrompts.map((p) => p.id)
+
+  // 4. 只查当前页提示词的互动状态
+  let interactions: { prompt_id: number; type: string }[] = []
+  if (user && currentIds.length > 0) {
+    const { data } = await supabase
+      .from('prompt_interactions')
+      .select('prompt_id, type')
+      .eq('user_id', user.id)
+      .in('prompt_id', currentIds)
     if (data) interactions = data
   }
+
+  const { data: categories } = await supabase
+    .from('prompt_categories')
+    .select('*')
+    .order('sort_order')
 
   return (
     <main className="page-container">
@@ -43,7 +117,6 @@ export default async function PromptLibraryPage() {
       <h1 className="ui-title"><span className="ui-title-gradient">提示词库</span></h1>
       <p className="ui-subtitle">汇集各类型高质量提示词，附带效果图与标签。点击即可复制，直接投入实战。</p>
 
-      {/* 统一入口：提示词库为主入口，提示词工程作为方法论入口 */}
       <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '24px' }}>
         <Link
           href="/prompts"
@@ -75,10 +148,16 @@ export default async function PromptLibraryPage() {
       </div>
 
       <LibraryClient
-        initialPrompts={(allPrompts || []) as PromptLibraryItem[]}
+        key={`${activeCat}-${page}`}
+        initialPrompts={currentPrompts}
         categories={(categories || []) as PromptCategory[]}
         interactions={interactions}
         userId={user?.id || null}
+        tree={tree}
+        activeCat={activeCat}
+        page={page}
+        totalCount={totalCount}
+        pageSize={PAGE_SIZE}
       />
     </main>
   )
