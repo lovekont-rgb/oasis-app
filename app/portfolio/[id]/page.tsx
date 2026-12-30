@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { isOwnerEmail } from '@/lib/auth/constants';
 import DetailInteraction from './DetailInteraction';
+import MarkdownFileViewer from './MarkdownFileViewer';
 
 export const instant = false;
 
@@ -44,6 +45,10 @@ export default async function PortfolioDetailPage({ params }: { params: Promise<
       ? rawFileUrl
       : '';
 
+  const isMdFile =
+    item.file_type === 'md' ||
+    /\.md(\?|$)/i.test(safeFileUrl);
+
   const { data: author } = await supabase.from('profiles').select('avatar_url, username, bio').eq('id', item.user_id).single();
 
   const authorName = author?.username || item.author_name || '匿名用户';
@@ -69,6 +74,8 @@ export default async function PortfolioDetailPage({ params }: { params: Promise<
             {safeFileUrl ? (
               item.file_type === 'video' ? (
                 <video src={safeFileUrl} controls style={{ width: '100%', display: 'block' }} />
+              ) : isMdFile ? (
+                <MarkdownFileViewer url={safeFileUrl} />
               ) : (
                 <iframe src={safeFileUrl} style={{ width: '100%', height: '60vh', border: 'none' }} />
               )
