@@ -4,7 +4,6 @@ import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
 
 async function resolveIpLocation(headersList: Headers, realIp: string): Promise<string> {
-  // 1. 优先使用 Vercel 自带的 IP 地理头（零外呼、极快）
   const city = headersList.get('x-vercel-ip-city')
   const region = headersList.get('x-vercel-ip-country-region')
   const country = headersList.get('x-vercel-ip-country')
@@ -18,7 +17,6 @@ async function resolveIpLocation(headersList: Headers, realIp: string): Promise<
     if (parts.length > 0) return parts.join(' · ')
   }
 
-  // 2. 本地开发或非 Vercel 环境兜底：HTTPS 查询 + 超时，不阻塞提交
   if (!realIp || realIp === '127.0.0.1' || realIp === '::1') return '本地'
   try {
     const res = await fetch(`https://ipwho.is/${encodeURIComponent(realIp)}?lang=zh-CN`, {
@@ -41,8 +39,15 @@ export async function submitQuestion(formData: FormData) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { success: false, error: '请先登录' }
 
-  const { data: profile } = await supabase.from('profiles').select('is_muted').eq('id', user.id).single()
-  if (profile?.is_muted) return { success: false, error: '您的账号已被禁言。' }
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('is_muted, is_banned')
+    .eq('id', user.id)
+    .single()
+
+  if (profile?.is_muted || profile?.is_banned) {
+    return { success: false, error: '您的账号已被禁言或封禁。' }
+  }
 
   const title = formData.get('title') as string
   const content = formData.get('content') as string
@@ -83,8 +88,15 @@ export async function submitReply(questionId: number, content: string) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { success: false, error: '请先登录后再回复' }
 
-  const { data: profile } = await supabase.from('profiles').select('is_muted, username').eq('id', user.id).single()
-  if (profile?.is_muted) return { success: false, error: '您的账号已被禁言。' }
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('is_muted, is_banned, username')
+    .eq('id', user.id)
+    .single()
+
+  if (profile?.is_muted || profile?.is_banned) {
+    return { success: false, error: '您的账号已被禁言或封禁。' }
+  }
 
   const text = content?.trim()
   if (!text) return { success: false, error: '回复内容不能为空' }
@@ -130,6 +142,7 @@ export async function deleteMyQuestion(id: number) {
   if (!user) return { success: false, error: '未登录' }
   const { error } = await supabase.from('community_questions').delete().eq('id', id).eq('user_id', user.id)
   if (error) return { success: false, error: error.message }
-  revalidatePath('/dashboard/qa'); revalidatePath('/community/qa')
+  revalidatePath('/dashboard/qa')
+  revalidatePath('/community/qa')
   return { success: true }
 }

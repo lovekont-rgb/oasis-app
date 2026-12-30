@@ -89,8 +89,15 @@ export async function saveUserCourse(
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { success: false, error: '请先登录' }
 
-  const { data: profile } = await supabase.from('profiles').select('is_muted').eq('id', user.id).single()
-  if (profile?.is_muted) return { success: false, error: '您的账号已被禁言' }
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('is_muted, is_banned')
+    .eq('id', user.id)
+    .single()
+
+  if (profile?.is_muted || profile?.is_banned) {
+    return { success: false, error: '您的账号已被禁言或封禁' }
+  }
 
   const cleaned = cleanPayload(payload)
   if ('error' in cleaned) return { success: false, error: cleaned.error }
@@ -162,6 +169,7 @@ export async function saveUserCourse(
   }
 
   if (course.status === 'pending') return { success: false, error: '课程正在审核中，暂不能编辑' }
+
   const { error } = await supabase.from('courses').update({
     ...base,
     status: submit ? 'pending' : 'draft',
@@ -177,6 +185,16 @@ export async function submitUserCourse(courseId: number, revisionId?: number) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { success: false, error: '请先登录' }
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('is_muted, is_banned')
+    .eq('id', user.id)
+    .single()
+
+  if (profile?.is_muted || profile?.is_banned) {
+    return { success: false, error: '您的账号已被禁言或封禁' }
+  }
 
   if (revisionId) {
     const { data: rev } = await supabase.from('course_revisions').select('*').eq('id', revisionId).eq('author_id', user.id).single()
