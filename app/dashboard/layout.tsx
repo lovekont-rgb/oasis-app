@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import DashboardMenuAutoClose from './DashboardMenuAutoClose'
 import styles from './dashboard.module.css'
 
 export const instant = false
@@ -18,6 +19,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <div className={styles.dashboardLayout}>
+      <DashboardMenuAutoClose />
+
       <script dangerouslySetInnerHTML={{ __html: `
         window.addEventListener('pageshow', function(event) {
           if (event.persisted) window.location.reload();
@@ -28,7 +31,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
         type="checkbox"
         id="dash-menu-toggle"
         className={styles.menuToggleInput}
-        style={{ display: 'none' }}
       />
 
       <aside className={styles.sidebar}>
@@ -63,6 +65,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
         <Link href="/" className={styles.backBtn}>← 返回网站首页</Link>
       </aside>
+
+      <label
+        htmlFor="dash-menu-toggle"
+        className={styles.sidebarOverlay}
+        aria-label="关闭菜单"
+      />
 
       <main className={styles.mainContent}>
         <div className="dash-mobile-header">
