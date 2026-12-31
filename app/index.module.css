@@ -34,62 +34,87 @@
 }
 .btnPrimary {
   background: linear-gradient(120deg, var(--cyan), #4ae0ff);
-  color: #05070d; font-weight: 700; font-size: 15px;
-  padding: 14px 32px; border-radius: 100px;
-  box-shadow: 0 0 30px rgba(0, 212, 255, 0.3); transition: 0.3s;
+  color: #05070d;
+  font-weight: 700;
+  font-size: 15px;
+  padding: 14px 32px;
+  border-radius: 100px;
+  box-shadow: 0 0 30px rgba(0, 212, 255, 0.3);
+  transition: 0.3s;
 }
 .btnPrimary:hover { transform: translateY(-3px); box-shadow: 0 0 40px rgba(0, 212, 255, 0.5); }
 .btnGhost {
-  border: 1px solid var(--border-glow); color: var(--text-primary);
-  font-weight: 700; font-size: 15px;
-  padding: 14px 32px; border-radius: 100px; transition: 0.3s;
+  border: 1px solid var(--border-glow);
+  color: var(--text-primary);
+  font-weight: 700;
+  font-size: 15px;
+  padding: 14px 32px;
+  border-radius: 100px;
+  transition: 0.3s;
 }
 .btnGhost:hover { background: rgba(0, 212, 255, 0.05); border-color: var(--cyan); }
 
-/* 数据统计栏 */
 .stats {
-  display: flex; gap: 48px; flex-wrap: wrap;
-  padding-top: 32px; border-top: 1px solid var(--border-subtle);
+  display: flex;
+  gap: 48px;
+  flex-wrap: wrap;
+  padding-top: 32px;
+  border-top: 1px solid var(--border-subtle);
   width: 100%;
 }
 .statItem h3 {
   font-family: 'Orbitron', monospace;
-  font-size: 2.5rem; font-weight: 900; color: var(--cyan);
-  margin-bottom: 4px; line-height: 1;
+  font-size: 2.5rem;
+  font-weight: 900;
+  color: var(--cyan);
+  margin-bottom: 4px;
+  line-height: 1;
 }
 .statItem p {
-  font-size: 13px; color: var(--text-dim); font-family: 'Orbitron', monospace;
+  font-size: 13px;
+  color: var(--text-dim);
+  font-family: 'Orbitron', monospace;
   letter-spacing: 0.05em;
 }
 
-/* 路径预览卡片 */
 .pathCard {
   background: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  border-radius: 16px; padding: 24px;
-  transition: 0.3s; display: flex; flex-direction: column;
+  border-radius: 16px;
+  padding: 24px;
+  transition: 0.3s;
+  display: flex;
+  flex-direction: column;
 }
 .pathCard:hover { border-color: var(--border-glow); transform: translateY(-4px); }
 .pathNum {
   font-family: 'Orbitron', monospace;
-  font-size: 2.5rem; font-weight: 900; color: rgba(0, 212, 255, 0.15);
-  line-height: 1; margin-bottom: 12px;
+  font-size: 2.5rem;
+  font-weight: 900;
+  color: rgba(0, 212, 255, 0.15);
+  line-height: 1;
+  margin-bottom: 12px;
 }
 .pathTitle { font-size: 18px; font-weight: 700; margin-bottom: 8px; color: var(--text-primary); }
 .pathFocus { font-size: 13px; color: var(--text-secondary); margin-bottom: 16px; flex-grow: 1; }
 .pathChips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
 .chip {
-  font-family: 'Orbitron', monospace; font-size: 11px;
-  padding: 4px 10px; border-radius: 100px;
-  background: rgba(0, 212, 255, 0.05); border: 1px solid rgba(0, 212, 255, 0.2); color: var(--cyan);
+  font-family: 'Orbitron', monospace;
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 100px;
+  background: rgba(0, 212, 255, 0.05);
+  border: 1px solid rgba(0, 212, 255, 0.2);
+  color: var(--cyan);
 }
 .pathDeliver {
-  font-size: 12px; color: var(--text-dim);
-  padding-top: 14px; border-top: 1px dashed var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-dim);
+  padding-top: 14px;
+  border-top: 1px dashed var(--border-subtle);
 }
 .pathDeliver b { color: var(--cyan); font-weight: 500; }
 
-/* Bento 网格 (核心能力栈) */
 .bentoGrid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -98,20 +123,26 @@
   align-items: stretch;
 }
 .bentoItem {
-  background: var(--surface-card); 
+  background: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  border-radius: 16px; 
-  padding: 28px; 
+  border-radius: 16px;
+  padding: 28px;
   transition: 0.3s;
-  display: flex; 
-  flex-direction: column; 
+  display: flex;
+  flex-direction: column;
   justify-content: space-between;
 }
 .bentoItem:hover { border-color: var(--border-glow); }
 .bentoIcon {
-  width: 40px; height: 40px; border-radius: 10px;
-  background: rgba(0, 212, 255, 0.05); border: 1px solid var(--border-subtle);
-  display: grid; place-items: center; color: var(--cyan); font-size: 18px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(0, 212, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  display: grid;
+  place-items: center;
+  color: var(--cyan);
+  font-size: 18px;
   margin-bottom: 20px;
 }
 .bentoItem h3 { font-size: 18px; font-weight: 700; margin-bottom: 10px; color: var(--text-primary); }
@@ -119,31 +150,34 @@
 
 .span2 { grid-column: span 2; }
 
-/* 工具预览 */
 .toolPreviewGrid {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
 }
 .toolMini {
-  background: var(--surface-card); border: 1px solid var(--border-subtle);
-  border-radius: 12px; padding: 18px; transition: 0.3s;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 18px;
+  transition: 0.3s;
 }
 .toolMini:hover { border-color: var(--border-glow); transform: translateY(-3px); }
 .toolMini h4 { font-size: 16px; font-weight: 700; margin-bottom: 6px; color: var(--text-primary); }
 .toolMini p { font-size: 13px; color: var(--text-dim); margin: 0; }
 
-/* 底部 CTA 强发光横幅 */
 .ctaBox {
-  margin-top: 100px; 
-  border-radius: 24px; 
-  padding: 60px 40px; 
+  margin-top: 100px;
+  border-radius: 24px;
+  padding: 60px 40px;
   text-align: center;
   position: relative;
   overflow: hidden;
-  background: 
+  background:
     radial-gradient(ellipse 60% 60% at 50% 0%, rgba(0, 212, 255, 0.12), transparent 70%),
     radial-gradient(ellipse 80% 60% at 50% 100%, rgba(0, 212, 255, 0.08), transparent 70%),
     rgba(6, 11, 20, 0.9);
-  border: 1px solid rgba(0, 212, 255, 0.4); 
+  border: 1px solid rgba(0, 212, 255, 0.4);
   box-shadow: 0 0 80px rgba(0, 212, 255, 0.15), inset 0 0 40px rgba(0, 212, 255, 0.08);
   display: flex;
   flex-direction: column;
@@ -151,47 +185,61 @@
   justify-content: center;
   backdrop-filter: blur(10px);
 }
-.ctaBox h2 { 
-  font-family: 'Syne', sans-serif; 
-  font-size: clamp(2rem, 3.5vw, 2.8rem); 
-  font-weight: 800; 
-  margin-bottom: 16px; 
-  color: #ffffff; 
+.ctaBox h2 {
+  font-family: 'Syne', sans-serif;
+  font-size: clamp(2rem, 3.5vw, 2.8rem);
+  font-weight: 800;
+  margin-bottom: 16px;
+  color: #ffffff;
   letter-spacing: -0.02em;
-  text-shadow: 0 0 20px rgba(0, 212, 255, 0.3); 
+  text-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
   position: relative;
   z-index: 2;
 }
-.ctaBox p { 
-  color: var(--text-secondary); 
-  margin-bottom: 28px; 
-  font-size: 15px; 
+.ctaBox p {
+  color: var(--text-secondary);
+  margin-bottom: 28px;
+  font-size: 15px;
   line-height: 1.8;
-  max-width: 650px; 
+  max-width: 650px;
   position: relative;
   z-index: 2;
 }
 .ctaBox > a { position: relative; z-index: 2; }
 
-/* 👇 新增：移动端响应式调整 */
 @media (max-width: 1024px) {
   .bentoGrid { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 768px) {
-  .heroTitle { font-size: clamp(2.5rem, 10vw, 3.5rem); }
+  .heroTitle {
+    font-size: clamp(2rem, 8.5vw, 2.8rem);
+    line-height: 1.18;
+    margin-bottom: 24px;
+  }
+
+  .outlineText {
+    -webkit-text-stroke: 0;
+    color: var(--cyan);
+    font-family: 'Inter', sans-serif;
+    font-size: 0.72em;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    margin-top: 4px;
+  }
+
   .btnGroup { flex-direction: column; width: 100%; gap: 12px; }
   .btnPrimary, .btnGhost { width: 100%; text-align: center; padding: 16px; }
-  
-  /* 数据统计变成 2x2 网格 */
+
   .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
   .statItem h3 { font-size: 2rem; }
-  
+
   .bentoGrid { grid-template-columns: 1fr; }
   .span2 { grid-column: span 1; }
-  
+
   .toolPreviewGrid { grid-template-columns: repeat(2, 1fr); }
-  
+
   .ctaBox { padding: 40px 20px; margin-top: 60px; }
 }
 
@@ -199,7 +247,6 @@
   .toolPreviewGrid { grid-template-columns: 1fr; }
 }
 
-/* ===== 组合工作流卡片 ===== */
 .workflowCard {
   background: var(--surface-card);
   border: 1px solid var(--border-subtle);

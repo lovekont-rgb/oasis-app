@@ -3,6 +3,7 @@ import styles from './admin.module.css'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import AdminLogoutButton from './AdminLogoutButton'
+import AdminMenuAutoClose from './AdminMenuAutoClose'
 import { isOwnerEmail } from '@/lib/auth/constants'
 
 export const instant = false
@@ -42,6 +43,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className={styles.adminLayout}>
+      <AdminMenuAutoClose />
+
       <script dangerouslySetInnerHTML={{ __html: `
         window.addEventListener('pageshow', function(event) {
           if (event.persisted) window.location.reload();
@@ -99,6 +102,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
         <Link href="/" className={styles.backBtn}>← 返回网站前台</Link>
       </aside>
+
+      <label
+        htmlFor="mobile-menu-toggle"
+        className={styles.sidebarOverlay}
+        aria-label="关闭菜单"
+      />
 
       <main className={styles.mainContent}>
         <header className={styles.topbar}>
