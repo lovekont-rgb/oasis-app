@@ -46,8 +46,45 @@ export default async function UserProfilePage(props: { params: Promise<{ id: str
     .eq('status', 'approved')
     .order('id', { ascending: false });
 
+  // 只展示已通过审核的提问
+  const { data: questionItems } = await supabase
+    .from('community_questions')
+    .select('id, title, content, admin_reply, created_at')
+    .eq('user_id', userId)
+    .eq('status', 'approved')
+    .order('created_at', { ascending: false });
+
+  // 只展示已通过审核的回复
+  const { data: replyItemsRaw } = await supabase
+    .from('community_question_replies')
+    .select('id, question_id, content, created_at')
+    .eq('user_id', userId)
+    .eq('status', 'approved')
+    .order('created_at', { ascending: false });
+
   const works = items || [];
   const courses = courseItems || [];
+  const questions = questionItems || [];
+  let replies = replyItemsRaw || [];
+
+  if (replies.length > 0) {
+    const questionIds = Array.from(new Set(replies.map((r: any) => r.question_id).filter(Boolean)));
+    if (questionIds.length > 0) {
+      const { data: relatedQuestions } = await supabase
+        .from('community_questions')
+        .select('id, title')
+        .in('id', questionIds);
+
+      const questionTitleMap = new Map(
+        (relatedQuestions || []).map((q: any) => [q.id, q.title])
+      );
+
+      replies = replies.map((r: any) => ({
+        ...r,
+        question_title: questionTitleMap.get(r.question_id) || '提问',
+      }));
+    }
+  }
 
   // 查课程所属大模块名
   const groupIds = Array.from(new Set(courses.map((c: any) => c.group_id).filter(Boolean)));
@@ -164,21 +201,23 @@ export default async function UserProfilePage(props: { params: Promise<{ id: str
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 20, fontWeight: 700 }}>{works.length}</span>
-              <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>
-                作品
-              </span>
+              <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>作品</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 20, fontWeight: 700 }}>{courses.length}</span>
-              <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>
-                课程
-              </span>
+              <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>课程</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 20, fontWeight: 700 }}>{totalLikes}</span>
-              <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>
-                获赞
-              </span>
+              <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>获赞</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontSize: 20, fontWeight: 700 }}>{questions.length}</span>
+              <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>提问</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontSize: 20, fontWeight: 700 }}>{replies.length}</span>
+              <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>回复</span>
             </div>
           </div>
 
@@ -299,12 +338,13 @@ export default async function UserProfilePage(props: { params: Promise<{ id: str
             padding: '80px 0',
             border: '1px dashed var(--border-subtle)',
             borderRadius: 20,
+            marginBottom: 64,
           }}
         >
           <p style={{ color: 'var(--text-secondary)' }}>该用户暂无展示的作品。</p>
         </div>
       ) : (
-        <div className="ui-grid-3">
+        <div className="ui-grid-3" style={{ marginBottom: 64 }}>
           {works.map((item) => (
             <Link key={item.id} href={`/portfolio/${item.id}`} style={{ textDecoration: 'none' }}>
               <div className="ui-card" style={{ padding: 0, overflow: 'hidden', height: '100%' }}>
@@ -335,6 +375,141 @@ export default async function UserProfilePage(props: { params: Promise<{ id: str
                     <span>❤️ {item.likes_count || 0}</span>
                     <span>⭐ {item.collects_count || 0}</span>
                   </div>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {/* TA 的提问 */}
+      <h2
+        style={{
+          fontSize: '2rem',
+          fontFamily: 'Syne, sans-serif',
+          fontWeight: 800,
+          color: 'var(--text-primary)',
+          marginBottom: 32,
+        }}
+      >
+        TA 的提问
+      </h2>
+
+      {questions.length === 0 ? (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '60px 0',
+            border: '1px dashed var(--border-subtle)',
+            borderRadius: 20,
+            marginBottom: 64,
+          }}
+        >
+          <p style={{ color: 'var(--text-secondary)' }}>该用户暂无已通过的提问。</p>
+        </div>
+      ) : (
+        <div className="ui-grid-2" style={{ marginBottom: 64 }}>
+          {questions.map((q: any) => (
+            <Link key={q.id} href={`/community/qa#q-${q.id}`} style={{ textDecoration: 'none' }}>
+              <div className="ui-card" style={{ padding: 24, height: '100%', display: 'flex', flexDirection: 'column' }}>
+                <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>
+                  {q.title}
+                </h3>
+                <p
+                  style={{
+                    fontSize: 13,
+                    color: 'var(--text-secondary)',
+                    lineHeight: 1.6,
+                    display: '-webkit-box',
+                    WebkitLineClamp: 3,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                    marginBottom: 16,
+                  }}
+                >
+                  {q.content || '暂无内容'}
+                </p>
+                <div
+                  style={{
+                    marginTop: 'auto',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    fontSize: 12,
+                    color: 'var(--text-dim)',
+                    borderTop: '1px solid var(--border-subtle)',
+                    paddingTop: 12,
+                  }}
+                >
+                  <span>{new Date(q.created_at).toLocaleDateString('zh-CN')}</span>
+                  <span style={{ color: 'var(--cyan)', fontWeight: 600 }}>查看提问 →</span>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {/* TA 的回复 */}
+      <h2
+        style={{
+          fontSize: '2rem',
+          fontFamily: 'Syne, sans-serif',
+          fontWeight: 800,
+          color: 'var(--text-primary)',
+          marginBottom: 32,
+        }}
+      >
+        TA 的回复
+      </h2>
+
+      {replies.length === 0 ? (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '60px 0',
+            border: '1px dashed var(--border-subtle)',
+            borderRadius: 20,
+          }}
+        >
+          <p style={{ color: 'var(--text-secondary)' }}>该用户暂无已通过的回复。</p>
+        </div>
+      ) : (
+        <div className="ui-grid-2">
+          {replies.map((r: any) => (
+            <Link key={r.id} href={`/community/qa#q-${r.question_id}`} style={{ textDecoration: 'none' }}>
+              <div className="ui-card" style={{ padding: 24, height: '100%', display: 'flex', flexDirection: 'column' }}>
+                <div style={{ fontSize: 12, color: 'var(--cyan)', marginBottom: 8, fontWeight: 600 }}>
+                  回复：{r.question_title || '提问'}
+                </div>
+                <p
+                  style={{
+                    fontSize: 14,
+                    color: 'var(--text-primary)',
+                    lineHeight: 1.6,
+                    display: '-webkit-box',
+                    WebkitLineClamp: 4,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                    marginBottom: 16,
+                  }}
+                >
+                  {r.content || '暂无内容'}
+                </p>
+                <div
+                  style={{
+                    marginTop: 'auto',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    fontSize: 12,
+                    color: 'var(--text-dim)',
+                    borderTop: '1px solid var(--border-subtle)',
+                    paddingTop: 12,
+                  }}
+                >
+                  <span>{new Date(r.created_at).toLocaleDateString('zh-CN')}</span>
+                  <span style={{ color: 'var(--cyan)', fontWeight: 600 }}>查看原问题 →</span>
                 </div>
               </div>
             </Link>
