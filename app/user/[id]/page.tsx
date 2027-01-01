@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { createClient } from '@/lib/supabase/server';
 import { notFound } from 'next/navigation';
+import FollowButton from './FollowButton';
 
 export const instant = false;
 
@@ -19,48 +20,65 @@ function accessTag(level: string) {
 
 export default async function UserProfilePage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
-  const userId = params.id;
+  const rawParam = decodeURIComponent(params.id || '');
   const supabase = await createClient();
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('id, username, avatar_url, bio, skills, role, created_at')
-    .eq('id', userId)
-    .maybeSingle();
+  const { data: { user: currentUser } } = await supabase.auth.getUser();
+
+  const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawParam);
+
+  let profile: any = null;
+  if (isUUID) {
+    const { data } = await supabase
+      .from('profiles')
+      .select('id, username, avatar_url, bio, skills, role, created_at')
+      .eq('id', rawParam)
+      .maybeSingle();
+    profile = data;
+  } else {
+    const { data } = await supabase
+      .from('profiles')
+      .select('id, username, avatar_url, bio, skills, role, created_at')
+      .eq('username', rawParam)
+      .maybeSingle();
+    profile = data;
+  }
 
   if (!profile) notFound();
 
-  // 只展示已通过审核的作品
-  const { data: items } = await supabase
-    .from('portfolios')
-    .select('*')
-    .eq('user_id', userId)
-    .eq('status', 'approved')
-    .order('created_at', { ascending: false });
+  const userId = profile.id;
 
-  // 只展示已通过审核的课程
-  const { data: courseItems } = await supabase
-    .from('courses')
-    .select('id, title, icon, meta, description, access_level, group_id, chapters')
-    .eq('author_id', userId)
-    .eq('status', 'approved')
-    .order('id', { ascending: false });
-
-  // 只展示已通过审核的提问
-  const { data: questionItems } = await supabase
-    .from('community_questions')
-    .select('id, title, content, admin_reply, created_at')
-    .eq('user_id', userId)
-    .eq('status', 'approved')
-    .order('created_at', { ascending: false });
-
-  // 只展示已通过审核的回复
-  const { data: replyItemsRaw } = await supabase
-    .from('community_question_replies')
-    .select('id, question_id, content, created_at')
-    .eq('user_id', userId)
-    .eq('status', 'approved')
-    .order('created_at', { ascending: false });
+  const [
+    { data: items },
+    { data: courseItems },
+    { data: questionItems },
+    { data: replyItemsRaw },
+  ] = await Promise.all([
+    supabase
+      .from('portfolios')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('status', 'approved')
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('courses')
+      .select('id, title, icon, meta, description, access_level, group_id, chapters')
+      .eq('author_id', userId)
+      .eq('status', 'approved')
+      .order('id', { ascending: false }),
+    supabase
+      .from('community_questions')
+      .select('id, title, content, admin_reply, created_at')
+      .eq('user_id', userId)
+      .eq('status', 'approved')
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('community_question_replies')
+      .select('id, question_id, content, created_at')
+      .eq('user_id', userId)
+      .eq('status', 'approved')
+      .order('created_at', { ascending: false }),
+  ]);
 
   const works = items || [];
   const courses = courseItems || [];
@@ -74,11 +92,9 @@ export default async function UserProfilePage(props: { params: Promise<{ id: str
         .from('community_questions')
         .select('id, title')
         .in('id', questionIds);
-
       const questionTitleMap = new Map(
         (relatedQuestions || []).map((q: any) => [q.id, q.title])
       );
-
       replies = replies.map((r: any) => ({
         ...r,
         question_title: questionTitleMap.get(r.question_id) || '提问',
@@ -86,7 +102,6 @@ export default async function UserProfilePage(props: { params: Promise<{ id: str
     }
   }
 
-  // 查课程所属大模块名
   const groupIds = Array.from(new Set(courses.map((c: any) => c.group_id).filter(Boolean)));
   const groupMap: Record<string, string> = {};
   if (groupIds.length > 0) {
@@ -96,11 +111,45 @@ export default async function UserProfilePage(props: { params: Promise<{ id: str
     });
   }
 
+  let followersCount = 0;
+  let followingCount = 0;
+  let isFollowing = false;
+
+  try {
+    const [followersRes, followingRes, followStateRes] = await Promise.all([
+      supabase
+        .from('follows')
+        .select('id', { count: 'exact', head: true })
+        .eq('following_id', userId),
+      supabase
+        .from('follows')
+        .select('id', { count: 'exact', head: true })
+        .eq('follower_id', userId),
+      currentUser && currentUser.id !== userId
+        ? supabase
+            .from('follows')
+            .select('id')
+            .eq('follower_id', currentUser.id)
+            .eq('following_id', userId)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+
+    followersCount = followersRes.count || 0;
+    followingCount = followingRes.count || 0;
+    isFollowing = !!followStateRes.data;
+  } catch {
+    followersCount = 0;
+    followingCount = 0;
+    isFollowing = false;
+  }
+
   const totalLikes = works.reduce((sum, item) => sum + (item.likes_count || 0), 0);
 
   const displayName = profile.username || '匿名用户';
   const displayBio = profile.bio || '热爱 AIGC';
   const isAdmin = profile.role === 'admin';
+  const isSelf = !!currentUser && currentUser.id === userId;
 
   return (
     <main className="page-container" style={{ paddingTop: 120, paddingBottom: 80 }}>
@@ -153,37 +202,62 @@ export default async function UserProfilePage(props: { params: Promise<{ id: str
         </div>
 
         <div style={{ flex: 1, minWidth: 240 }}>
-          <h1
-            style={{
-              fontSize: '2.5rem',
-              fontFamily: 'Syne, sans-serif',
-              fontWeight: 900,
-              color: 'var(--text-primary)',
-              marginBottom: 12,
-              letterSpacing: '-0.02em',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              flexWrap: 'wrap',
-            }}
-          >
-            {displayName}
-            {isAdmin && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginBottom: 12 }}>
+            <h1
+              style={{
+                fontSize: '2.5rem',
+                fontFamily: 'Syne, sans-serif',
+                fontWeight: 900,
+                color: 'var(--text-primary)',
+                margin: 0,
+                letterSpacing: '-0.02em',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                flexWrap: 'wrap',
+              }}
+            >
+              {displayName}
+              {isAdmin && (
+                <span
+                  style={{
+                    fontSize: 12,
+                    padding: '4px 12px',
+                    borderRadius: 100,
+                    background: 'rgba(255,215,0,0.1)',
+                    border: '1px solid #ffd700',
+                    color: '#ffd700',
+                    fontWeight: 600,
+                  }}
+                >
+                  官方
+                </span>
+              )}
+            </h1>
+
+            {!isSelf && currentUser && (
+              <FollowButton
+                targetUserId={userId}
+                initialIsFollowing={isFollowing}
+                targetUsername={profile.username || userId}
+              />
+            )}
+
+            {isSelf && (
               <span
                 style={{
                   fontSize: 12,
                   padding: '4px 12px',
                   borderRadius: 100,
-                  background: 'rgba(255,215,0,0.1)',
-                  border: '1px solid #ffd700',
-                  color: '#ffd700',
-                  fontWeight: 600,
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-dim)',
                 }}
               >
-                官方
+                这是你的主页
               </span>
             )}
-          </h1>
+          </div>
+
           <p style={{ fontSize: 15, color: 'var(--text-secondary)', marginBottom: 24 }}>
             {displayBio}
           </p>
@@ -191,10 +265,10 @@ export default async function UserProfilePage(props: { params: Promise<{ id: str
           <div
             style={{
               display: 'flex',
-              gap: 32,
+              gap: 24,
               fontSize: 14,
               color: 'var(--text-primary)',
-              marginBottom: 24,
+              marginBottom: 20,
               fontFamily: 'Orbitron, sans-serif',
               flexWrap: 'wrap',
             }}
@@ -210,6 +284,14 @@ export default async function UserProfilePage(props: { params: Promise<{ id: str
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 20, fontWeight: 700 }}>{totalLikes}</span>
               <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>获赞</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontSize: 20, fontWeight: 700 }}>{followersCount}</span>
+              <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>粉丝</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontSize: 20, fontWeight: 700 }}>{followingCount}</span>
+              <span style={{ color: 'var(--text-dim)', fontFamily: 'Inter, sans-serif' }}>关注</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 20, fontWeight: 700 }}>{questions.length}</span>
@@ -243,7 +325,6 @@ export default async function UserProfilePage(props: { params: Promise<{ id: str
         </div>
       </div>
 
-      {/* 发布的课程 */}
       <h2
         style={{
           fontSize: '2rem',
@@ -350,10 +431,7 @@ export default async function UserProfilePage(props: { params: Promise<{ id: str
               <div className="ui-card" style={{ padding: 0, overflow: 'hidden', height: '100%' }}>
                 <div style={{ position: 'relative', paddingTop: '60%', background: 'var(--bg-void)' }}>
                   <Image
-                    src={
-                      item.cover_url ||
-                      'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'
-                    }
+                    src={item.cover_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe'}
                     alt={item.title}
                     fill
                     sizes="(max-width: 768px) 100vw, 33vw"
@@ -361,14 +439,7 @@ export default async function UserProfilePage(props: { params: Promise<{ id: str
                   />
                 </div>
                 <div style={{ padding: 20 }}>
-                  <h3
-                    style={{
-                      fontSize: 16,
-                      fontWeight: 700,
-                      color: 'var(--text-primary)',
-                      marginBottom: 8,
-                    }}
-                  >
+                  <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>
                     {item.title}
                   </h3>
                   <div style={{ display: 'flex', gap: 12, fontSize: 13, color: 'var(--text-dim)' }}>
@@ -382,7 +453,6 @@ export default async function UserProfilePage(props: { params: Promise<{ id: str
         </div>
       )}
 
-      {/* TA 的提问 */}
       <h2
         style={{
           fontSize: '2rem',
@@ -450,7 +520,6 @@ export default async function UserProfilePage(props: { params: Promise<{ id: str
         </div>
       )}
 
-      {/* TA 的回复 */}
       <h2
         style={{
           fontSize: '2rem',

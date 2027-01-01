@@ -191,7 +191,10 @@ export default function PortfolioClient({
       ) : (
         <div className="ui-grid-3">
           {filtered.map((item) => {
-            const target = item.user_id || item.author_name || String(item.id);
+            const fallbackTarget = item.author_name || String(item.id);
+            const authorHref = item.user_id
+              ? `/user/${item.user_id}`
+              : `/portfolio/author/${encodeURIComponent(fallbackTarget)}`;
             const itemSaving = !!saving[item.id];
 
             return (
@@ -231,7 +234,7 @@ export default function PortfolioClient({
                   </div>
                   <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--border-subtle)', paddingTop: 16 }}>
                     <Link
-                      href={`/portfolio/author/${encodeURIComponent(target)}`}
+                      href={authorHref}
                       onClick={(e) => e.stopPropagation()}
                       style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', cursor: 'pointer' }}
                     >

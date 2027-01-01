@@ -54,7 +54,9 @@ export default async function PortfolioDetailPage({ params }: { params: Promise<
   const authorName = author?.username || item.author_name || '匿名用户';
   const authorAvatar = author?.avatar_url || null;
   const authorBio = author?.bio || '这位创作者还没有填写简介。';
-  const authorLink = item.user_id || encodeURIComponent(item.author_name);
+  const authorHref = item.user_id
+    ? `/user/${item.user_id}`
+    : `/portfolio/author/${encodeURIComponent(item.author_name || '匿名用户')}`;
 
   const { data: comments } = await supabase.from('portfolio_comments').select('*').eq('portfolio_id', id).order('created_at', { ascending: false });
 
@@ -96,7 +98,7 @@ export default async function PortfolioDetailPage({ params }: { params: Promise<
 
         <div className="sticky-sidebar">
           <div className="ui-card" style={{ padding: 24, textAlign: 'center', marginBottom: 24 }}>
-            <Link href={`/portfolio/author/${authorLink}`} style={{ textDecoration: 'none', display: 'block' }}>
+            <Link href={authorHref} style={{ textDecoration: 'none', display: 'block' }}>
               <div style={{ width: 80, height: 80, borderRadius: '50%', margin: '0 auto 16px', background: 'linear-gradient(135deg, var(--violet), var(--cyan))', overflow: 'hidden', display: 'grid', placeItems: 'center', fontSize: 32, fontWeight: 'bold', color: '#fff' }}>
                 {authorAvatar ? (
                   <Image src={authorAvatar} alt={authorName} width={80} height={80} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
